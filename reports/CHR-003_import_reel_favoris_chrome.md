@@ -1,5 +1,23 @@
 # CHR-003 · Import HTML réel dans la V4
 
+## Correctif du graphe · 0.1.0-atelier.4
+
+Le recouvrement « Dossier vide » / « Été » de l’atelier.3 est corrigé dans les coordonnées du graphe importé. Lorsqu’une disposition radiale manque d’espace, chaque cadre réserve une cellule proche de sa position initiale, avec une marge entre cadres. Les extrémités des arêtes suivent les nouvelles positions. Le rendu de démonstration utilise toujours le graphe canonique.
+
+Depuis le ZIP atelier.4 extrait, le pilote a importé trois fixtures par le sélecteur Windows. À chacun des zooms **100 % et 83,33 %**, il a mesuré tous les rectangles affichés, vérifié leurs dimensions SVG de **132 × 38** et cliqué au centre de chaque nœud de dossier ou de lien pour contrôler la fiche ouverte.
+
+| Source fictive | Cadres, centre compris | Intersections à chaque zoom | Fiches sélectionnées à chaque zoom |
+|---|---:|---:|---:|
+| Atelier, dont Dossier vide et Été | 8 | 0 | 7 |
+| Fixture indépendante de Dot | 9 | 0 | 8 |
+| Graphe dense, 14 dossiers et 16 liens | 31 | 0 | 30 |
+
+La recette d’import et de redémarrage est passée. Au premier passage, deux captures présentaient chacune un écart de 52 pixels dans le bandeau (zone x=28–53, y=55–63). La cause reste indéterminée. Sur un second essai complet avec profils neufs, archivé sous `comparaison/verification`, les six comparaisons avec la V4 canonique ont donné zéro pixel RGB différent à 1 244 × 771 pixels. La recette couvre les deux zooms sur CODEX_VM.
+
+Livraison : `C:\Users\codex\Documents\Livraisons\Chrime-0.1.0-atelier.4-ZI\Chrime-0.1.0-atelier.4-win-x64.zip`. SHA-256 : `148E22F5CCFF062BAE4C1C09DAB077097AE6F426A5F43C7AB0EF616F7C3B7037`. Dans le même dossier, `comparaison/graphes` contient les six captures des graphes importés. Pour reproduire, employer les commandes en fin de rapport avec le chemin du programme atelier.4 extrait. Le pilote accepte en second argument le chemin de la fixture indépendante de 4 dossiers et 4 occurrences. La fixture dense est fournie dans le ZIP.
+
+## Livraison initiale atelier.3
+
 **Atelier Windows x64 0.1.0-atelier.3, pour recette indépendante de Dot.** La commande Fichier → Importer des favoris ouvre le sélecteur Windows. L’aperçu utilise la modale V4 pour les comptes, les exclusions, un échantillon hiérarchique des douze premières entrées, la source et le profil facultatif. Sources Chrome et le côté source de Ranger lisent les occurrences SQLite. Mon univers et ses opérations de démonstration gardent leur propre jeu de données. [Guide de lancement et fixtures attendues](../demo-v4/GUIDE.md)
 
 ## Réalisation et périmètre

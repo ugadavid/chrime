@@ -62,6 +62,45 @@ function sourceTiles(nodes) {
     }
     return html+(grid?'</div>':'');
 }
+// Keep the original radial coordinates whenever all frames are clear. In a crowded
+// graph, reserve a cell near each radial position, starting with the central node.
+function separateImportNodes(fragment) {
+    const groups=[...fragment.querySelectorAll('#graphLayer > g[data-node]')];
+    const nodes=groups.map(group=>{
+        const rect=group.querySelector('rect');
+        const width=Number(rect.getAttribute('width')),height=Number(rect.getAttribute('height'));
+        return {group,id:group.dataset.node,width,height,x:Number(rect.getAttribute('x'))+width/2,
+            y:Number(rect.getAttribute('y'))+height/2};
+    });
+    const gap=8;
+    if(!nodes.some((a,i)=>nodes.slice(i+1).some(b=>
+        Math.abs(a.x-b.x)<(a.width+b.width)/2+gap && Math.abs(a.y-b.y)<(a.height+b.height)/2+gap))) return;
+
+    // The V4 viewBox (900 × 560) fits 45 cells for at most 31 frames of 132 × 38.
+    const cells=[];
+    for(let y=40;y<=520;y+=60) for(let x=90;x<=810;x+=180) cells.push({x,y});
+    const positions=new Map();
+    for(const node of nodes){
+        const distance=c=>(c.x-node.x)**2+(c.y-node.y)**2;
+        let best=0;
+        for(let i=1;i<cells.length;i++) if(distance(cells[i])<distance(cells[best])) best=i;
+        const [cell]=cells.splice(best,1);
+        // Retain the radial offset inside the cell wherever the frame and its margin fit.
+        const dx=(180-node.width-gap)/2,dy=(60-node.height-gap)/2;
+        const x=Math.max(cell.x-dx,Math.min(cell.x+dx,node.x));
+        const y=Math.max(cell.y-dy,Math.min(cell.y+dy,node.y));
+        node.group.setAttribute('transform','translate('+(x-node.x)+' '+(y-node.y)+')');
+        positions.set(node.id,{x,y});
+    }
+    // The V4 emits one edge per imported occurrence in the same order as its node.
+    const edges=fragment.querySelectorAll('#graphLayer > path');
+    nodes.slice(1).forEach((node,i)=>{
+        const from=positions.get(node.id);
+        const parent=real.nodes.get(node.id.slice(2)).parent;
+        const to=positions.get('f:'+parent)||positions.get('center');
+        edges[i].setAttribute('d','M'+from.x+' '+from.y+' L'+to.x+' '+to.y);
+    });
+}
 function sourceGraph(nodes) {
     // Feed the original graph layout only the visible source hierarchy. It is a pure renderer.
     const folders=nodes.filter(n=>n.folder).slice(0,14);
@@ -75,6 +114,7 @@ function sourceGraph(nodes) {
         scope='mine';loc='root';q='';filter='';
         const template=document.createElement('template');
         template.innerHTML=graph();
+        separateImportNodes(template.content);
         const label=template.content.querySelector('[data-node=center] text');
         if(label)label.textContent=center.length>21?center.slice(0,20)+'…':center;
         for(const el of template.content.querySelectorAll('[data-node]:not([data-node=center])')){

@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-const exe=path.resolve(process.argv[2]||'dist/atelier003-final/Chrime.Atelier.exe');
+const exe=path.resolve(process.argv[2]||'dist/atelier004-extrait/Chrime.Atelier.exe');
 const trial=randomUUID(), db=path.join(tmpdir(),'Chrime-Atelier-003',trial,'bibliotheque.sqlite');
 console.log('Base jetable',db);
 let app;
@@ -23,7 +23,7 @@ const click=s=>js('document.querySelector('+JSON.stringify(s)+').click()');
 const wait=expr=>until(()=>js(expr));
 async function choose(file,ok=true){
     await js("$('toast').classList.add('hidden');document.querySelector('.menubar summary').click();$('import').click()");
-    native('Importer des favoris Netscape','1',path.join(path.dirname(exe),'fixtures',file));
+    native('Importer des favoris Netscape','1',path.isAbsolute(file)?file:path.join(path.dirname(exe),'fixtures',file));
     if(ok)await wait("$('dialog').open && !!$('importSource')");
     else await wait("!$('dialog').open && !$('toast').classList.contains('hidden')");
 }
@@ -37,6 +37,33 @@ async function capture(p,name){
     await pause(400);
     const png=await p.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
     await writeFile(path.join(p.folder,name+'.png'),Buffer.from(png.data,'base64'));
+}
+async function checkGraph(label,expected) {
+    await js("$('viewSelect').value='graph';$('viewSelect').dispatchEvent(new Event('change'));");
+    for(const scale of [1,0.8333]){
+        await click(scale===1?'[data-zoom=reset]':'[data-zoom="0.8333"]');
+        await js("$('graph').scrollIntoView({block:'center'})");
+        await pause(100);
+        const geometry=await js(`[...document.querySelectorAll('#graph [data-node]')].map(g=>{
+            const rect=g.querySelector('rect'),r=rect.getBoundingClientRect();
+            return {id:g.dataset.node,x:r.x,y:r.y,w:r.width,h:r.height,width:rect.getAttribute('width'),height:rect.getAttribute('height')};
+        })`);
+        assert.equal(geometry.length,expected);
+        for(const [i,a] of geometry.entries()){
+            assert.equal(a.width,'132');assert.equal(a.height,'38');
+            for(const b of geometry.slice(i+1))
+                assert.ok(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y,a.id+' / '+b.id);
+        }
+        await capture(app,label+'-'+scale);
+        for(const n of geometry.filter(n=>n.id!=='center')){
+            const selector=JSON.stringify('[data-node="'+n.id+'"]');
+            const point=await js(`(()=>{const g=document.querySelector(${selector});g.scrollIntoView({block:'center'});const r=g.querySelector('rect').getBoundingClientRect();const x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,id:document.elementFromPoint(x,y)?.closest('[data-node]')?.dataset.node,title:g.querySelector('title').textContent}})()`);
+            assert.equal(point.id,n.id);
+            for(const type of ['mousePressed','mouseReleased'])await app.call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});
+            await wait("$('detail').querySelector('h2')?.textContent.endsWith("+JSON.stringify(point.title)+")");
+        }
+        console.log(label,scale,geometry.length,'cadres, zéro intersection, toutes les fiches sélectionnées');
+    }
 }
 try{
     const ref=await launch('reference','recette-v4/reference/bin/Release/net10.0-windows/win-x64/ReferenceV4.exe');
@@ -102,6 +129,11 @@ try{
     app=await launch('redemarrage',exe,['--essai',trial]);
     await click('#scopes [data-scope=sources]');await wait("$('tree').textContent.includes('Témoin')");
     assert.deepEqual(snapshot(),empty);
+    await choose('atelier-003.html');await submit('Atelier',true);await checkGraph('graphe-atelier',8);
+    await choose('graphe-dense.html');await submit('Dense');await checkGraph('graphe-dense',31);
+    if(process.argv[3]){
+        await choose(path.resolve(process.argv[3]));await submit('Comparaison');await checkGraph('graphe-comparaison',9);
+    }
     console.log('OK comparaisons, import natif, annulations, identique, remplacement et redémarrage.');
     ref.ws.close();app.ws.close();
 }finally{for(const c of children)if(c.exitCode===null)c.kill();}
