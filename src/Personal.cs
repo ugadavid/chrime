@@ -9,7 +9,7 @@ namespace Chrime;
 internal sealed partial class Library
 {
     const string PersonalSchema = """
-        CREATE TABLE folder(id INTEGER PRIMARY KEY, parent INTEGER REFERENCES folder, name TEXT NOT NULL,
+        CREATE TABLE folder(id INTEGER PRIMARY KEY AUTOINCREMENT, parent INTEGER REFERENCES folder, name TEXT NOT NULL,
             icon TEXT NOT NULL,color TEXT NOT NULL,note TEXT NOT NULL,date TEXT,created TEXT NOT NULL,modified TEXT NOT NULL,
             position INTEGER NOT NULL DEFAULT 0,CHECK(parent IS NULL OR parent<>id));
         CREATE TRIGGER folder_acyclic BEFORE UPDATE OF parent ON folder WHEN NEW.parent IS NOT NULL BEGIN
@@ -23,18 +23,24 @@ internal sealed partial class Library
             position INTEGER NOT NULL CHECK(position>=0),PRIMARY KEY(folder,resource),UNIQUE(folder,position));
         CREATE TRIGGER folder_position AFTER INSERT ON folder BEGIN UPDATE folder SET position=(SELECT coalesce(max(position),-1)+1 FROM folder WHERE parent IS NEW.parent AND id<>NEW.id) WHERE id=NEW.id; END;
         CREATE TRIGGER folder_reparent AFTER UPDATE OF parent ON folder WHEN OLD.parent IS NOT NEW.parent BEGIN UPDATE folder SET position=(SELECT coalesce(max(position),-1)+1 FROM folder WHERE parent IS NEW.parent AND id<>NEW.id) WHERE id=NEW.id; END;
-        PRAGMA user_version=3;
+        CREATE TABLE pin(kind TEXT NOT NULL,id INTEGER NOT NULL,PRIMARY KEY(kind,id));
+        CREATE TABLE bin(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,at TEXT NOT NULL);
+        CREATE TABLE hidden(kind TEXT NOT NULL,id INTEGER NOT NULL,entry INTEGER REFERENCES bin,PRIMARY KEY(kind,id));
+        PRAGMA user_version=4;
         """;
 
     public object PersonalState() => new {
-        folders=Rows("SELECT * FROM folder ORDER BY position,id"),
+        canUndo=back.Count>0,canRedo=forward.Count>0,
+        pins=Rows("SELECT p.* FROM pin p WHERE NOT EXISTS(SELECT 1 FROM hidden h WHERE h.kind=p.kind AND h.id=p.id) ORDER BY p.rowid"),
+        trash=Rows("SELECT * FROM bin ORDER BY id"),
+        folders=Rows("SELECT * FROM folder WHERE id NOT IN (SELECT id FROM hidden WHERE kind='f') ORDER BY position,id"),
         links=Rows("""
             SELECT r.id,r.url,coalesce(p.name,(SELECT v.title FROM provenance v WHERE v.resource=r.id
                 ORDER BY v.lastSeen DESC,v.source LIMIT 1),r.url) AS name,
                 coalesce(p.note,'') AS note,coalesce(p.tags,'[]') AS tags,p.date,p.created,p.modified
-            FROM resource r LEFT JOIN personal p ON p.resource=r.id ORDER BY r.id
+            FROM resource r LEFT JOIN personal p ON p.resource=r.id WHERE r.id NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY r.id
             """),
-        associations=Rows("SELECT * FROM association ORDER BY folder,position"),
+        associations=Rows("SELECT * FROM association WHERE folder NOT IN (SELECT id FROM hidden WHERE kind='f') AND resource NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY folder,position"),
         origins=Rows("SELECT p.resource,s.name AS source,p.profile,p.path,p.added,p.modified,p.lastSeen FROM provenance p JOIN source s ON s.id=p.source ORDER BY p.resource,p.source")
     };
 
@@ -88,6 +94,8 @@ internal sealed partial class Library
             if(id==null){
                 Exec("INSERT INTO resource(url) VALUES($p0) ON CONFLICT(url) DO NOTHING",tx,url);
                 id=(long)Scalar("SELECT id FROM resource WHERE url=$p0",tx,url)!;
+                Exec("DELETE FROM hidden WHERE kind='r' AND id=$p0 AND entry IS NULL",tx,id);
+                if(Scalar("SELECT 1 FROM hidden WHERE kind='r' AND id=$p0",tx,id)!=null)throw new InvalidDataException("Cette fiche a été supprimée du classement personnel.");
                 if(Scalar("SELECT resource FROM personal WHERE resource=$p0",tx,id)!=null)
                     throw new InvalidDataException("Cette URL a déjà une fiche personnelle. Modifiez sa fiche existante.");
                 if(Id("folder") is long folder)Associate(id.Value,folder);

@@ -14,15 +14,15 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-005");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-006");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-005",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-006",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var view = new WebView2();
         var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
-        const string page="https://atelier-005.invalid/chrime-v4.html";
+        const string page="https://atelier-006.invalid/chrime-v4.html";
         Preview? preview=null;
         string? file=null;
         bool busy=false;
@@ -40,14 +40,19 @@ internal static class Program
                     case "state": Send("personal",library.PersonalState()); Send("state",library.State()); break;
                     case "folder" or "resource" or "associate":
                         var command=data.GetProperty("cmd").GetString()!;
-                        var saved=library.WritePersonal(command,data);
+                        long saved=0;library.Record(()=>saved=library.WritePersonal(command,data));
                         Send("personal",library.PersonalState());
                         Send("saved",new {kind=command=="folder"?"f":"r",id=saved});
                         break;
                     case "arrange":
-                        library.Arrange(data);
+                        library.Record(()=>library.Arrange(data));
                         Send("personal",library.PersonalState());
                         Send("arranged",null);
+                        break;
+                    case "pin" or "trash" or "recover" or "purge" or "undo" or "redo":
+                        var feedback=library.Recovery(data);
+                        Send("personal",library.PersonalState());
+                        Send("recovered",feedback);
                         break;
                     case "choose":
                         preview=null; file=null;
@@ -101,7 +106,7 @@ internal static class Program
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
-                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"));
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"));
                 surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
                 core.AddWebResourceRequestedFilter(page,CoreWebView2WebResourceContext.Document);

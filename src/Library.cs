@@ -11,13 +11,13 @@ internal sealed partial class Library : IDisposable
         db = new(new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString());
         db.Open();
         var version = (long)Scalar("PRAGMA user_version")!;
-        if (version == (personal?3:1)) return;
+        if (version == (personal?4:1)) return;
         if (version != 0 || (long)Scalar("SELECT count(*) FROM sqlite_master")! != 0)
             throw new InvalidDataException("Format de bibliothèque inconnu. Ouverture interrompue.");
         using var tx = db.BeginTransaction();
         Exec("""
             CREATE TABLE source(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,profile TEXT,hash TEXT NOT NULL,imported TEXT NOT NULL);
-            CREATE TABLE resource(id INTEGER PRIMARY KEY,url TEXT UNIQUE COLLATE BINARY NOT NULL);
+            CREATE TABLE resource(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT UNIQUE COLLATE BINARY NOT NULL);
             CREATE TABLE occurrence(source INTEGER REFERENCES source,id INTEGER,parent INTEGER,title TEXT NOT NULL,resource INTEGER REFERENCES resource,added INTEGER,modified INTEGER,PRIMARY KEY(source,id),FOREIGN KEY(source,parent) REFERENCES occurrence(source,id));
             CREATE TABLE provenance(source INTEGER REFERENCES source,resource INTEGER REFERENCES resource,profile TEXT,title TEXT,path TEXT,added INTEGER,modified INTEGER,lastSeen TEXT,PRIMARY KEY(source,resource));
             CREATE TABLE preference(id INTEGER PRIMARY KEY CHECK(id=1),l INTEGER,r INTEGER,dark INTEGER,size INTEGER);

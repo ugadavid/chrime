@@ -7,7 +7,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const exe=path.resolve(process.argv[2]||'dist/atelier004-extrait/Chrime.Atelier.exe');
 const classement=process.argv.includes('--classement');
-const trial=randomUUID(), db=path.join(tmpdir(),classement?'Chrime-Atelier-005':'Chrime-Atelier-003',trial,'bibliotheque.sqlite');
+const trial=randomUUID(), db=path.join(tmpdir(),classement?(process.env.CHRIME_ATELIER_ESSAI||'Chrime-Atelier-005'):'Chrime-Atelier-003',trial,'bibliotheque.sqlite');
 console.log('Base jetable',db);
 let app;
 function snapshot(){

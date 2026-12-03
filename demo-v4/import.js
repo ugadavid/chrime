@@ -43,6 +43,7 @@ function sourceRow(n) {
     const el=document.createElement('template');
     el.innerHTML=row(n.folder?'f':'r',x,scope==='split'?displayDate(n.added):trail(n)+' · '+displayDate(n.added));
     const r=el.content.firstElementChild;
+    const pin=r.querySelector('[data-star]');if(pin && n.resource)pin.textContent=db.pins.includes('r:'+n.resource)?'★':'☆';
     r.dataset.importId=n.id; r.classList.toggle('selected',real.selection.has(n.id));
     r.querySelector('input').toggleAttribute('checked',real.selection.has(n.id));
     r.title=n.name;
@@ -152,13 +153,16 @@ render=function(){
         $('content').querySelector('.split section').innerHTML='<h2>🌐 Sources Chrome</h2>'+sourceTreeHtml('root',0,true);
         $('subtitle').textContent='Glisse un lien de la source vers un dossier personnel pour l’associer.';
     }
+    occurrenceDetail();
+    if(real.selection.size){$('bulk').classList.remove('hidden');$('bulk').firstChild.textContent=real.selection.size+' sélectionné(s) ';}
+    $('status').textContent=real.sources.length+' source(s) importée(s) · classement personnel';
+};
+function occurrenceDetail(){
     const n=real.nodes.get(real.focus);
     if(n){
         $('detail').innerHTML='<h2>'+n.icon+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout :</strong> '+displayDate(n.added)+'</p><p><strong>Modification :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo>↗ Ouvrir (simulation)</button>');
     }
-    if(real.selection.size){$('bulk').classList.remove('hidden');$('bulk').firstChild.textContent=real.selection.size+' sélectionné(s) ';}
-    $('status').textContent=real.sources.length+' source(s) importée(s) · classement personnel';
-};
+}
 function openFolder(id){
     scope='sources';real.at=id;real.selection.clear();real.focus=id;real.anchor=null;sel.clear();focus=null;q='';$('search').value='';zoom=1;pan={x:0,y:0};render();
 }
@@ -175,8 +179,9 @@ function selectReal(id,e){
 }
 const demoOnly=()=>toast('Geste de démonstration · la source importée reste en lecture seule.');
 for(const type of ['click','dblclick','contextmenu','dragstart','drop','keydown'])document.addEventListener(type,e=>{
-    if(!importedScope())return;
+    if(!importedScope() && !((q || filter) && (real.selection.size || e.target.closest?.('[data-import-id],[data-import-nav],[data-import-demo]'))))return;
     const el=e.target.closest?.('[data-import-id],[data-import-nav],[data-import-demo]');
+    if(type==='click' && e.target.closest?.('[data-star]') && el?.dataset.importId){e.preventDefault();e.stopImmediatePropagation();const n=real.nodes.get(el.dataset.importId);if(n?.resource)star('r:'+n.resource);return;}
     if(type==='dragstart' && el?.dataset.importId){
         const id=el.dataset.importId;drag={keys:real.selection.has(id)?[...real.selection]:[id],scope:'sources',loc:null};
         e.stopImmediatePropagation();e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='copy';return;
@@ -198,11 +203,12 @@ for(const type of ['click','dblclick','contextmenu','dragstart','drop','keydown'
         const menu=$('menu');
         menu.replaceChildren();
         for(const caption of ['↗ Ouvrir (simulé)','✎ Modifier','☆ Favori Chrime','Associer à un dossier','Déplacer','Retirer du dossier','Ajouter un tag','Corbeille']){
-            const b=document.createElement('button');b.textContent=caption;b.dataset.importDemo='';if(caption==='Associer à un dossier'||caption==='Ajouter un tag')b.dataset.arrange=caption.startsWith('Associer')?'attach':'tag';menu.append(b);
+            const b=document.createElement('button');b.textContent=caption;b.dataset.importDemo='';if(caption.includes('Favori Chrime') && real.nodes.get(id)?.resource){const key='r:'+real.nodes.get(id).resource;b.dataset.sourcePin=key;b.textContent=(db.pins.includes(key)?'★':'☆')+' Favori Chrime';}if(caption==='Associer à un dossier'||caption==='Ajouter un tag')b.dataset.arrange=caption.startsWith('Associer')?'attach':'tag';menu.append(b);
         }
         menu.style.left=Math.min(e.clientX,innerWidth-275)+'px';menu.style.top=Math.min(e.clientY,innerHeight-340)+'px';
         menu.classList.remove('hidden');return;
     }
+    if(type==='click' && el.dataset.sourcePin){$('menu').classList.add('hidden');star(el.dataset.sourcePin);return;}
     if(type==='click' && el.dataset.arrange){$('menu').classList.add('hidden');action(el.dataset.arrange);return;}
     if(type==='dragstart'||type==='drop'||el.hasAttribute('data-import-demo')||e.target.closest('[data-star]')){
         $('menu').classList.add('hidden');demoOnly();return;

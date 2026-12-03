@@ -26,6 +26,7 @@ internal sealed partial class Library
             }
             Require(kind is "r" or "f","Sélection incompatible.");
             Require(Scalar(kind=="r"?"SELECT id FROM resource WHERE id=$p0":"SELECT id FROM folder WHERE id=$p0",tx,id)!=null,"Élément introuvable.");
+            Require(Scalar("SELECT 1 FROM hidden WHERE kind=$p0 AND id=$p1",tx,kind,id)==null,"Cette fiche est retirée du classement personnel.");
             keys.Add((kind!,id));
         }
         keys=keys.Distinct().ToList();

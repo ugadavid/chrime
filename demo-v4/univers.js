@@ -11,7 +11,7 @@ change=undo=redo=star=moveBatch=recover=unavailable;
 for(const id of ['backup','restore','reset','undo','redo'])$(id).onclick=unavailable;
 $('restoreFile').onchange=unavailable;
 $('help').onclick=()=>modal('Bienvenue dans Chrime','<p>Mon univers enregistre vos dossiers, vos fiches et leurs associations. Sources Chrome présente vos imports HTML.</p><p>Utilisez Créer, la fiche et le menu contextuel. Ranger permet de classer les liens par glisser-déposer. Ctrl ajoute une association. Alt-déposer place avant un frère en tri manuel.</p>',()=>true);
-$('search').readOnly=true;$('search').onclick=unavailable;
+let canUndo=false,canRedo=false;
 const personalGraph=graph;
 graph=function(){
     const html=personalGraph();
@@ -31,6 +31,9 @@ function applyPersonal(state){
         places.set(a.folder+':'+a.resource,a.position);
     }
     model.links=state.links.map(r=>({...r,id:String(r.id),folders:folders.get(r.id)||[],tags:JSON.parse(r.tags),profile:'',icon:'↗'}));
+    model.pins=state.pins.map(p=>p.kind+':'+p.id);
+    model.trash=state.trash.map(t=>({...t,id:String(t.id)}));
+    canUndo=state.canUndo;canRedo=state.canRedo;
     origins=state.origins;
     universe=db=model;
 }
@@ -112,7 +115,7 @@ const v4Action=action;
 action=function(command){
     if(command==='clear')return v4Action(command);
     if(!['move','attach','unlink','tag'].includes(command))return unavailable();
-    const source=importedScope()&&real.selection.size>0;
+    const source=(importedScope()||q||filter)&&real.selection.size>0;
     const keys=source?[...real.selection]:sel.size?[...sel]:focus?[focus]:[];
     if(!keys.length)return toast('Choisissez au moins un élément.');
     if(source && !['attach','tag'].includes(command))return demoOnly();
