@@ -57,3 +57,13 @@ python recette-v4/pixels.py "C:\chemin\de\comparaison-affiché-par-node"
 ```
 
 Le pilote alloue un GUID neuf, pilote les dialogues natifs du seul processus testé et observe la base en lecture seule. Pour ouvrir l’original à la main, lancer `dotnet run --project recette-v4/reference/ReferenceV4.csproj -c Release`. Pour le ZIP utiliser les commandes d’isolation du guide. La recette porte sur le DPI de CODEX_VM et les fixtures fournies. Les exports personnels, les autres DPI, le multi-écrans, Zenith Ice, les changements concurrents multi-processus et les séquences exhaustives de rangement simulé restent hors vérification.
+
+
+## Clôture · recette indépendante de Dot
+
+**Verdict : atelier.4 prêt pour l’essai utilisateur.** ZIP vérifié et extrait de nouveau sur CODEX_VM depuis la livraison issue du commit `470fefe992608b9ae75a906fe30cf2788d88eaff`.
+
+- Maquette et exécutable côte à côte dans deux fenêtres WebView2 isolées : six états équivalents, zéro pixel RGB différent à 1 244 × 771 pixels. Les états alimentés par l’import ont été inspectés séparément dans Tuiles, Arbre, Liste, Graphe et Ranger. L’écart transitoire de bandeau observé lors d’un passage par Codex n’a pas été retrouvé.
+- Le premier ZIP produisait quatre intersections sur neuf cadres avec une fixture indépendante. Le nouveau ZIP n’en produit aucune avec la même fixture. Le test au pointeur ouvre les bonnes fiches à 100 % et à 83,33 % sur le jeu de référence (huit cadres) et le jeu dense (31 cadres).
+- Sélecteur Windows natif, URL distinctes à la casse et aux caractères échappés près, doublon avec titres distincts, dossier vide et titre long vérifiés avec des favoris fictifs. Identique, faux export et annulation laissent les quatre tables SQLite inchangées. Le réimport modifié remplace seulement la source choisie, et le vidage confirmé conserve les ressources, les provenances et la seconde source. Un nouveau processus retrouve l’état attendu.
+- Pas de contrôle sur Zenith Ice, sur d’autres DPI ni sur des exports personnels. Les autres fonctionnalités restent en démonstration ; les trois finitions de la barre de titre restent reportées. Aucune CHR-004 lancée.
