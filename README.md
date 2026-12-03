@@ -6,7 +6,7 @@ Un bricolage Trucabule : assistant de navigation Windows indépendant de Chrome,
 
 ## État
 
-Conception, 3 décembre 2026. Chrime est un nom de code. Technologie et licence encore à déterminer. Aucun développement lancé.
+Conception technique arbitrée le 3 décembre 2026. Chrime est un nom de code ; licence encore à déterminer. Architecture retenue : WPF minimal, WebView2, .NET 10 et SQLite. [Décisions techniques](DECISIONS_TECHNIQUES.md). [CHR-002](missions/CHR-002_fenetre_v4_premier_import.md) autorisée et publiée ; exécution à lancer par le propriétaire.
 
 ## Intentions
 
