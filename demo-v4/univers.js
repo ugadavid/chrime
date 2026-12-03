@@ -10,7 +10,7 @@ save=function(){
 change=undo=redo=star=moveBatch=recover=unavailable;
 for(const id of ['backup','restore','reset','undo','redo'])$(id).onclick=unavailable;
 $('restoreFile').onchange=unavailable;
-$('help').onclick=()=>modal('Bienvenue dans Chrime','<p>Mon univers enregistre vos dossiers, vos fiches et leurs associations. Sources Chrome présente vos imports HTML.</p><p>Utilisez Créer, la fiche et le menu contextuel. Les autres opérations de rangement et les ouvertures sont indisponibles dans cet atelier.</p>',()=>true);
+$('help').onclick=()=>modal('Bienvenue dans Chrime','<p>Mon univers enregistre vos dossiers, vos fiches et leurs associations. Sources Chrome présente vos imports HTML.</p><p>Utilisez Créer, la fiche et le menu contextuel. Ranger permet de classer les liens par glisser-déposer. Ctrl ajoute une association. Alt-déposer place avant un frère en tri manuel.</p>',()=>true);
 $('search').readOnly=true;$('search').onclick=unavailable;
 const personalGraph=graph;
 graph=function(){
@@ -96,19 +96,60 @@ edit=function(kind,id){
             write('resource',{...common,folder:scope==='mine'?Number(loc)||null:null,url:$('eu').value,tags:$('et').value,date:$('ed').value});
     };
 };
+function itemsFor(keys,source){
+    return keys.map(key=>{
+        if(!source){const [kind,id]=key.split(':');return {kind,id:Number(id)};}
+        const n=real.nodes.get(key);
+        if(!n?.resource)throw Error('Choisissez uniquement des liens de la source.');
+        return {kind:'r',id:n.resource,source:n.source.id,hash:n.source.hash,occurrence:Number(key.split('n')[1])};
+    });
+}
+function arrange(operation,keys,source,fields){
+    try{return write('arrange',{operation,items:itemsFor(keys,source),...fields});}
+    catch(error){toast(error.message);return false;}
+}
 const v4Action=action;
 action=function(command){
     if(command==='clear')return v4Action(command);
-    if(command!=='attach' || importedScope())return unavailable();
-    const keys=sel.size?[...sel]:[focus];
-    if(keys.length!==1 || !keys[0]?.startsWith('r:'))return toast('Choisissez une ressource pour l’associer.');
-    if(!db.folders.length)return toast('Créez d’abord un dossier de destination.');
-    const id=Number(keys[0].slice(2));
+    if(!['move','attach','unlink','tag'].includes(command))return unavailable();
+    const source=importedScope()&&real.selection.size>0;
+    const keys=source?[...real.selection]:sel.size?[...sel]:focus?[focus]:[];
+    if(!keys.length)return toast('Choisissez au moins un élément.');
+    if(source && !['attach','tag'].includes(command))return demoOnly();
+    try{itemsFor(keys,source);}catch(error){return toast(error.message);}
+    const from=scope==='mine'?Number(loc)||null:null;
+    if(command==='unlink')return arrange(command,keys,source,{from});
+    if(command==='tag'){
+        modal('Ajouter un tag',field('Tag','tag'),()=>arrange(command,keys,source,{tag:$('tag').value}));return;
+    }
     v4Action(command);
-    $('dest').querySelector('option[value=root]')?.remove();
-    submit=()=>write('associate',{id,folder:Number($('dest').value)});
+    if(source||keys.some(k=>k.startsWith('r:')))$('dest').querySelector('option[value=root]')?.remove();
+    submit=()=>arrange(command,keys,source,{from,dest:Number($('dest').value)||null});
 };
-document.addEventListener('dragstart',e=>{if(!importedScope()){e.preventDefault();unavailable();}},true);
+moveBatch=function(keys,d,origin,copy){
+    const source=origin.scope==='sources';
+    if(origin.scope==='split')copy=origin.copy;
+    return arrange(copy?'attach':'move',keys,source,{from:Number(origin.loc)||null,dest:Number(d)||null});
+};
+document.addEventListener('drop',e=>{if(drag?.scope==='split')drag.copy=e.ctrlKey;},true);
+// Alt-drop on a sibling places the selection immediately before it in manual order.
+for(const type of ['dragover','drop'])document.addEventListener(type,e=>{
+    if(!drag||!e.altKey||drag.scope!=='mine')return;
+    const target=e.target.closest('[data-item]');
+    if(!target)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(type==='dragover'){target.classList.add('drop');return;}
+    const origin=drag;drag=null;target.classList.remove('drop');
+    if(sort!=='manual')return toast('Choisissez le tri manuel pour réordonner.');
+    const [kind,id]=target.dataset.item.split(':');
+    if(origin.keys.some(k=>!k.startsWith(kind+':')))return toast('Choisissez des frères du même type.');
+    const parent=kind==='f'?F(id)?.parent:origin.loc;
+    arrange('before',origin.keys,false,{from:Number(parent)||null,target:Number(id)});
+},true);
+chrome.webview.addEventListener('message',({data:{kind}})=>{
+    if(kind!=='arranged')return;
+    writing=false;if($('dialog').open)$('dialog').close();render();toast('Classement enregistré.');
+});
 document.addEventListener('keydown',e=>{
     if($('dialog').open && writing && e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}
 },true);

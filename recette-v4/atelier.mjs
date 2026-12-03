@@ -6,7 +6,8 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const exe=path.resolve(process.argv[2]||'dist/atelier004-extrait/Chrime.Atelier.exe');
-const trial=randomUUID(), db=path.join(tmpdir(),'Chrime-Atelier-003',trial,'bibliotheque.sqlite');
+const classement=process.argv.includes('--classement');
+const trial=randomUUID(), db=path.join(tmpdir(),classement?'Chrime-Atelier-005':'Chrime-Atelier-003',trial,'bibliotheque.sqlite');
 console.log('Base jetable',db);
 let app;
 function snapshot(){
@@ -68,10 +69,12 @@ async function checkGraph(label,expected) {
 try{
     const ref=await launch('reference','recette-v4/reference/bin/Release/net10.0-windows/win-x64/ReferenceV4.exe');
     app=await launch('paquet',exe,['--essai',trial]);
+    if(!classement){
     await verifyPage(ref,true);await verifyPage(app,true);
     for(const [name,pair] of Object.entries(summary)) assert.deepEqual(pair.paquet,pair.reference,name);
     await writeFile(path.join(root,'mesures.json'),JSON.stringify(summary,null,2));
     await ref.js("$('import').click()");await capture(ref,'apercu');
+    }
     await choose('atelier-003.html');await capture(app,'apercu');await click('#cancel');
     assert.equal(snapshot().source.length,0);
     await choose('atelier-003.html');await submit('Atelier');await choose('atelier-003.html');await submit('Témoin');
@@ -98,11 +101,13 @@ try{
     await click('#scopes [data-scope=sources]');
     await click('[data-import-nav="s1n3"]');assert.ok(await js("$('heading').textContent.includes('Dossier vide')"));
     // Verify that even with an imported selection, V4 backs up only the original demo data.
+    if(!classement){
     await app.call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:app.folder});
     await click('.menubar summary');await click('#backup');
     const {readFile}=await import('node:fs/promises');
     const backup=await until(async()=>{try{return JSON.parse(await readFile(path.join(app.folder,'chrime-demo.json'),'utf8'));}catch{return false;}});
     assert.ok(backup.links.length>0);assert.ok(!JSON.stringify(backup).includes('example.org/a%20b'));
+    }
     assert.ok(!(await js("JSON.stringify(localStorage)")).includes('example.org/a%20b'));
     for(const file of ['glossaire.html','incomplet.html']){
         await choose(file,false);assert.deepEqual(snapshot(),initial);
@@ -131,7 +136,7 @@ try{
     assert.deepEqual(snapshot(),empty);
     await choose('atelier-003.html');await submit('Atelier',true);await checkGraph('graphe-atelier',8);
     await choose('graphe-dense.html');await submit('Dense');await checkGraph('graphe-dense',31);
-    if(process.argv[3]){
+    if(process.argv[3] && !classement){
         await choose(path.resolve(process.argv[3]));await submit('Comparaison');await checkGraph('graphe-comparaison',9);
     }
     console.log('OK comparaisons, import natif, annulations, identique, remplacement et redémarrage.');

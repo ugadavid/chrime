@@ -11,7 +11,7 @@ internal sealed partial class Library
     const string PersonalSchema = """
         CREATE TABLE folder(id INTEGER PRIMARY KEY, parent INTEGER REFERENCES folder, name TEXT NOT NULL,
             icon TEXT NOT NULL,color TEXT NOT NULL,note TEXT NOT NULL,date TEXT,created TEXT NOT NULL,modified TEXT NOT NULL,
-            CHECK(parent IS NULL OR parent<>id));
+            position INTEGER NOT NULL DEFAULT 0,CHECK(parent IS NULL OR parent<>id));
         CREATE TRIGGER folder_acyclic BEFORE UPDATE OF parent ON folder WHEN NEW.parent IS NOT NULL BEGIN
           SELECT RAISE(ABORT,'Un dossier ne peut pas devenir son propre descendant.')
           WHERE NEW.parent IN (WITH RECURSIVE branch(id) AS (SELECT NEW.id UNION ALL
@@ -21,11 +21,13 @@ internal sealed partial class Library
             tags TEXT NOT NULL,date TEXT,created TEXT NOT NULL,modified TEXT NOT NULL);
         CREATE TABLE association(folder INTEGER NOT NULL REFERENCES folder,resource INTEGER NOT NULL REFERENCES resource,
             position INTEGER NOT NULL CHECK(position>=0),PRIMARY KEY(folder,resource),UNIQUE(folder,position));
-        PRAGMA user_version=2;
+        CREATE TRIGGER folder_position AFTER INSERT ON folder BEGIN UPDATE folder SET position=(SELECT coalesce(max(position),-1)+1 FROM folder WHERE parent IS NEW.parent AND id<>NEW.id) WHERE id=NEW.id; END;
+        CREATE TRIGGER folder_reparent AFTER UPDATE OF parent ON folder WHEN OLD.parent IS NOT NEW.parent BEGIN UPDATE folder SET position=(SELECT coalesce(max(position),-1)+1 FROM folder WHERE parent IS NEW.parent AND id<>NEW.id) WHERE id=NEW.id; END;
+        PRAGMA user_version=3;
         """;
 
     public object PersonalState() => new {
-        folders=Rows("SELECT * FROM folder ORDER BY id"),
+        folders=Rows("SELECT * FROM folder ORDER BY position,id"),
         links=Rows("""
             SELECT r.id,r.url,coalesce(p.name,(SELECT v.title FROM provenance v WHERE v.resource=r.id
                 ORDER BY v.lastSeen DESC,v.source LIMIT 1),r.url) AS name,

@@ -14,15 +14,15 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-004");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-005");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-004",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-005",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var view = new WebView2();
         var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
-        const string page="https://atelier-004.invalid/chrime-v4.html";
+        const string page="https://atelier-005.invalid/chrime-v4.html";
         Preview? preview=null;
         string? file=null;
         bool busy=false;
@@ -43,6 +43,11 @@ internal static class Program
                         var saved=library.WritePersonal(command,data);
                         Send("personal",library.PersonalState());
                         Send("saved",new {kind=command=="folder"?"f":"r",id=saved});
+                        break;
+                    case "arrange":
+                        library.Arrange(data);
+                        Send("personal",library.PersonalState());
+                        Send("arranged",null);
                         break;
                     case "choose":
                         preview=null; file=null;

@@ -1,0 +1,154 @@
+import {launch,root,children,until,pause} from './comparer.mjs';
+import {readFile,writeFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const exe=path.resolve(process.argv[2]||'dist/atelier008-final/Chrime.Atelier.exe');
+const fixture=name=>path.join(path.dirname(exe),'fixtures',name);
+const id=randomUUID(),dir=path.join(tmpdir(),process.env.CHRIME_ATELIER_ESSAI||'Chrime-Atelier-005',id);
+const open=label=>launch(label,exe,['--essai',id],path.join(dir,'WebView2'));
+let app;
+const js=s=>app.js(s);
+async function wait(s){try{await until(()=>js(s));}catch{throw Error(s+' · '+await js("document.body.innerText.slice(-1500)"));}}
+async function mouse(selector,button='left',modifiers=0){
+    const point=await js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Absent '+${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    const key=modifiers===8?'Shift':modifiers===2?'Control':null;
+    if(key)await app.call('Input.dispatchKeyEvent',{type:'keyDown',key,modifiers});
+    for(const type of ['mousePressed','mouseReleased'])await app.call('Input.dispatchMouseEvent',{type,...point,button,modifiers,clickCount:1});
+    if(key)await app.call('Input.dispatchKeyEvent',{type:'keyUp',key});
+}
+async function field(selector,value){
+    await mouse(selector);await js(`document.querySelector(${JSON.stringify(selector)}).select()`);
+    if(value)await app.call('Input.insertText',{text:value});else await js(`document.querySelector(${JSON.stringify(selector)}).value=''`);
+}
+async function chooseValue(selector,value){
+    await js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+}
+async function menu(button){
+    const index=await js(`[...document.querySelectorAll('.menubar details')].indexOf(document.getElementById('${button}').closest('details'))+1`);
+    await mouse('.menubar details:nth-child('+index+') summary');await mouse('#'+button);
+}
+async function accept(){
+    await mouse('#form button[type=submit],#form button:not([type])');await wait("!$('dialog').open");
+}
+async function folder(f){
+    await menu('newFolder');await field('#en',f.name);await field('#note',f.note);await field('#ei',f.icon);
+    await chooseValue('#ec',f.color);await chooseValue('#fd',f.date);await chooseValue('#ep',f.parent);await accept();
+}
+function sql(query){
+    const prog="import sqlite3,json,sys;from pathlib import Path;db=sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True);print(json.dumps(db.execute(sys.argv[2]).fetchall()))";
+    const proc=spawnSync('python',['-c',prog,path.join(dir,'bibliotheque.sqlite'),query],{encoding:'utf8'});
+    assert.equal(proc.status,0,proc.stderr);return JSON.parse(proc.stdout);
+}
+async function nativeImport(file,valid,name='Palette'){
+    await menu('import');
+    const proc=spawnSync('python',['recette-v4/dialogue.py',String(app.child.pid),'Importer des favoris Netscape','1',fixture(file)],{encoding:'utf8',timeout:20000});
+    assert.equal(proc.status,0,proc.stderr);
+    if(valid){await wait("!!$('importName') && $('dialog').open");const old=await js(`[...$('importSource').options].find(o=>o.textContent===${JSON.stringify(name)})?.value`);if(old)await chooseValue('#importSource',old);else await field('#importName',name);await accept();}
+    else await wait("$('toast').textContent.includes('Netscape/Chrome')");
+}
+async function closeApp(){
+    app.ws.close();
+    const r=spawnSync('pwsh',['-NoProfile','-Command',`(Get-Process -Id ${app.child.pid}).CloseMainWindow()`],{encoding:'utf8'});
+    assert.equal(r.status,0);await until(()=>app.child.exitCode!==null);
+}
+async function dragItem(start,end,modifiers=0){
+    const point=async s=>js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    const a=await point(start),b=await point(end);
+    await app.call('Input.setInterceptDrags',{enabled:true});
+    await app.call('Input.dispatchMouseEvent',{type:'mouseMoved',...a});
+    await app.call('Input.dispatchMouseEvent',{type:'mousePressed',...a,button:'left',buttons:1,clickCount:1,modifiers});
+    for(const t of [.04,.12,.4])await app.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,button:'left',buttons:1,modifiers});
+    const data=await until(()=>app.events.find(e=>typeof e==='object'));
+    app.events.splice(app.events.indexOf(data),1);
+    for(const type of ['dragEnter','dragOver','drop']){
+        await app.call('Input.dispatchDragEvent',{type,...b,data,modifiers});
+        if(start.includes('data-import-id') && type==='dragOver'){
+            const png=await app.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+            await writeFile(path.join(app.folder,'depot-'+(await js("document.body.classList.contains('dark')?'sombre':'clair'"))+'.png'),Buffer.from(png.data,'base64'));
+        }
+    }
+    await app.call('Input.dispatchMouseEvent',{type:'mouseReleased',...b,button:'left',clickCount:1,modifiers});
+    await app.call('Input.setInterceptDrags',{enabled:false});
+    await pause(150);
+}
+try{
+    app=await open('ranger');await wait("$('status').textContent.includes('Bibliothèque locale')");
+    for(const name of ['A','B','C'])await folder({name,parent:'root',icon:'📁',color:'#448877',note:'',date:''});
+    await nativeImport('ranger.html',true);
+    const sourceSnapshot=()=>['source','occurrence','provenance'].map(table=>sql('select * from '+table+' order by rowid'));
+
+    await mouse('#scopes [data-scope=split]');
+    const row=i=>'[data-import-id="s1n'+i+'"] .grow';
+    const dst=i=>'.split section:nth-child(2) [data-drop="'+i+'"]';
+    await mouse('[data-import-id="s1n1"] input');assert.equal(await js("document.querySelectorAll('[data-import-id].selected').length"),1);await mouse(row(1));await mouse(row(3),'left',8);assert.equal(await js("document.querySelectorAll('[data-import-id].selected').length"),3);
+    await mouse(row(3),'left',2);assert.equal(await js("document.querySelectorAll('[data-import-id].selected').length"),2);
+    const ref=await launch('reference','recette-v4/reference/bin/Release/net10.0-windows/win-x64/ReferenceV4.exe');
+    const data=await js('db');
+    data.sources=data.links.map(r=>({profile:'Palette',path:[],link:r.id,date:null}));
+    await ref.js(`db=${JSON.stringify(data)};navigate('split');sel=new Set(['r:1','r:2']);focus='r:3';render()`);
+    for(const mode of ['clair','sombre']){
+        if(mode==='sombre')for(const p of [app,ref])await p.js("$('theme').click()");
+        await wait("$('toast').classList.contains('hidden')");
+        assert.equal(await js("document.querySelectorAll('[data-import-id] input:checked').length"),2);
+        const metrics=[];
+        for(const p of [app,ref]){
+            const pt=await p.js("(()=>{const r=document.querySelector('.split section:nth-child(2) [data-drop]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+            await p.call('Input.dispatchMouseEvent',{type:'mouseMoved',...pt});await pause(600);
+            const png=await p.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+            await writeFile(path.join(p.folder,'ranger-'+mode+'.png'),Buffer.from(png.data,'base64'));
+            metrics.push(await p.js("[innerWidth,innerHeight,devicePixelRatio,visualViewport.scale,$('size').value,...[...document.querySelectorAll('.split section,.split .row')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})]"));
+        }
+        console.log(mode,JSON.stringify(metrics));assert.deepEqual(metrics[0],metrics[1]);
+    }
+    ref.ws.close();
+    await nativeImport('atelier-003.html',true,'Témoin');
+    const imported=sourceSnapshot();await mouse('#scopes [data-scope=split]');
+    await mouse(row(1));await mouse(row(2),'left',2);
+    for(const destination of [1,2,2]){await dragItem(row(1),dst(destination));if(destination===1)await mouse('#theme');}
+    assert.deepEqual(sourceSnapshot(),imported);
+    const associations=()=>sql('select folder,resource from association order by folder,position');
+    assert.deepEqual(associations(),[[1,1],[1,2],[2,1],[2,2]]);
+    await mouse('#tree [data-nav="1"]');await chooseValue('#viewSelect','list');
+    const linkRow=i=>'#content [data-item="r:'+i+'"] .grow';
+    await dragItem(linkRow(2),linkRow(1),1);assert.deepEqual(associations().slice(0,2),[[1,2],[1,1]]);
+    await chooseValue('#sort','alpha');assert.deepEqual(associations().slice(0,2),[[1,2],[1,1]]);await chooseValue('#sort','manual');
+    await dragItem(linkRow(1),'#tree [data-nav="3"]');assert.deepEqual(associations(),[[1,2],[2,1],[2,2],[3,1]]);
+    await mouse('#tree [data-nav="2"]');await mouse(linkRow(1),'right');await mouse('#menu [data-action=unlink]');
+    await wait("!R('1').folders.includes('2')");
+    await mouse(linkRow(2),'right');await mouse('#menu [data-action=tag]');await field('#tag','couleur');await accept();
+    await mouse('#tree [data-nav="1"]');await dragItem(linkRow(2),'#tree [data-nav="3"]',2);
+    await mouse('#tree [data-nav="3"]');await mouse(linkRow(1));await mouse(linkRow(2),'left',2);
+    await mouse('#bulk [data-action=tag]');await field('#tag','partagé');await accept();
+    assert.deepEqual(sql('select resource,tags from personal order by resource').map(([id,t])=>[id,JSON.parse(t)]),[[1,['partagé']],[2,['couleur','partagé']]]);
+    const personal=()=>sql('select * from personal order by resource');
+    const before=personal(),links=associations();assert.ok(before.length);
+    const witness=()=>sql('select * from occurrence where source=2 order by id');
+    const original=witness();
+    await nativeImport('atelier-variante.html',true);await nativeImport('glossaire.html',false);
+    assert.deepEqual(witness(),original);assert.deepEqual(personal(),before);assert.deepEqual(associations(),links);
+    await menu('import');
+    const picker=spawnSync('python',['recette-v4/dialogue.py',String(app.child.pid),'Importer des favoris Netscape','1',fixture('vide.html')],{encoding:'utf8',timeout:18000});assert.equal(picker.status,0,picker.stderr);
+    await wait("!!$('importSource') && $('dialog').open");await chooseValue('#importSource','1');
+    await mouse('#form button[type=submit],#form button:not([type])');
+    const confirm=spawnSync('python',['recette-v4/dialogue.py',String(app.child.pid),'Confirmer le remplacement','6'],{encoding:'utf8',timeout:18000});assert.equal(confirm.status,0,confirm.stderr);
+    await wait("!$('dialog').open");assert.deepEqual(sql('select count(*) from occurrence where source=1'),[[0]]);
+    assert.deepEqual(personal(),before);assert.deepEqual(associations(),links);assert.deepEqual(witness(),original);
+    await mouse('#scopes [data-scope=mine]');
+    await dragItem('#tree [data-nav="2"]','#tree [data-nav="1"]');
+    assert.deepEqual(sql('select parent from folder where id=2'),[[1]]);
+    if(!await js("document.querySelector('#tree [data-nav=\"2\"]')!==null"))await mouse('#tree [data-toggle="1"]');
+    await dragItem('#tree [data-nav="1"]','#tree [data-nav="2"]');
+    assert.deepEqual(sql('select parent from folder where id=1'),[[null]]);
+    await dragItem('#tree [data-nav="3"]','#tree [data-nav="1"]',1);assert.deepEqual(sql('select id from folder where parent is null order by position'),[[3],[1]]);
+    await mouse('#tree [data-nav="1"]');await chooseValue('#viewSelect','list');
+    await mouse(linkRow(2));await mouse('#content [data-item="f:2"] .grow','left',2);
+    await mouse('#bulk [data-action=tag]');await field('#tag','incompatible');await mouse('#form button[type=submit],#form button:not([type])');
+    await wait("$('toast').textContent.includes('incompatible')");await mouse('#cancel');
+    assert.deepEqual(personal(),before);assert.deepEqual(associations(),links);
+    await closeApp();app=await open('relance');await wait('db.folders.length===3');assert.deepEqual(associations(),links);
+    console.log('OK lot, gestes, réimport et relance',dir);
+}finally{for(const c of children)if(c.exitCode===null)c.kill();}

@@ -11,7 +11,7 @@ internal sealed partial class Library : IDisposable
         db = new(new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString());
         db.Open();
         var version = (long)Scalar("PRAGMA user_version")!;
-        if (version == (personal?2:1)) return;
+        if (version == (personal?3:1)) return;
         if (version != 0 || (long)Scalar("SELECT count(*) FROM sqlite_master")! != 0)
             throw new InvalidDataException("Format de bibliothèque inconnu. Ouverture interrompue.");
         using var tx = db.BeginTransaction();
@@ -52,7 +52,7 @@ internal sealed partial class Library : IDisposable
         return rows;
     }
     public object State() => new {
-        sources=Rows("SELECT id,name,profile,imported FROM source ORDER BY id"),
+        sources=Rows("SELECT id,name,profile,imported,hash FROM source ORDER BY id"),
         entries=Rows("SELECT o.*,r.url FROM occurrence o LEFT JOIN resource r ON r.id=o.resource ORDER BY source,o.id"),
         prefs=Rows("SELECT * FROM preference").FirstOrDefault()
     };

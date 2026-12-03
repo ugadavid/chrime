@@ -41,17 +41,17 @@ function sourceRow(n) {
     // Use the original V4 row, with an occurrence ID and an explicit source caption.
     const x={...n,tags:[],note:'',profile:n.source.profile||'',date:null};
     const el=document.createElement('template');
-    el.innerHTML=row(n.folder?'f':'r',x,trail(n)+' · '+displayDate(n.added));
+    el.innerHTML=row(n.folder?'f':'r',x,scope==='split'?displayDate(n.added):trail(n)+' · '+displayDate(n.added));
     const r=el.content.firstElementChild;
     r.dataset.importId=n.id; r.classList.toggle('selected',real.selection.has(n.id));
-    r.querySelector('input').checked=real.selection.has(n.id);
+    r.querySelector('input').toggleAttribute('checked',real.selection.has(n.id));
     r.title=n.name;
     return r.outerHTML;
 }
 function sourceTreeHtml(id,depth,withRows) {
     return children(id).map(n=>{
         if(!n.folder) return withRows&&matchesImport(n)?'<div style="padding-left:'+depth*12+'px">'+sourceRow(n)+'</div>':'';
-        return '<div class="nav" style="padding-left:'+depth*12+'px"><button class="name '+(real.at===n.id?'current':'')+'" data-import-nav="'+n.id+'" title="'+E(n.name)+'">▾ '+n.icon+' '+E(n.name)+'</button></div>'+sourceTreeHtml(n.id,depth+1,withRows);
+        return '<div class="nav" style="padding-left:'+depth*12+'px"><button class="name '+(scope==='sources'&&real.at===n.id?'current':'')+'" data-import-nav="'+n.id+'" title="'+E(n.name)+'">▾ '+n.icon+' '+E(n.name)+'</button></div>'+sourceTreeHtml(n.id,depth+1,withRows);
     }).join('');
 }
 function sourceTiles(nodes) {
@@ -138,7 +138,7 @@ render=function(){
         $('tree').innerHTML='<button class="panelbtn" data-import-nav="root">🌐 Toutes les sources</button>'+sourceTreeHtml('root',0,false);
         $('heading').textContent=q?'Résultats de recherche':current?.name||'Sources Chrome';
         $('crumb').textContent='Sources Chrome'+(current?' / '+trail(current):'');
-        $('subtitle').textContent='Imports HTML en lecture seule. Les gestes de rangement restent en démonstration.';
+        $('subtitle').textContent='Imports HTML en lecture seule. Associez les liens à vos dossiers personnels.';
         const profiles=[...new Set(real.sources.map(s=>s.profile).filter(Boolean))];
         $('profileFilter').replaceChildren(new Option('Tous les profils',''),...profiles.map(p=>new Option(p,p)));
         $('profileFilter').value=filter;
@@ -150,14 +150,14 @@ render=function(){
         $('content').innerHTML=out||'<div class="empty">Aucun élément importé dans cette vue.</div>';
     }else{
         $('content').querySelector('.split section').innerHTML='<h2>🌐 Sources Chrome</h2>'+sourceTreeHtml('root',0,true);
-        $('subtitle').textContent='Sources importées en lecture seule · rangement en démonstration.';
+        $('subtitle').textContent='Glisse un lien de la source vers un dossier personnel pour l’associer.';
     }
     const n=real.nodes.get(real.focus);
     if(n){
         $('detail').innerHTML='<h2>'+n.icon+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout :</strong> '+displayDate(n.added)+'</p><p><strong>Modification :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo>↗ Ouvrir (simulation)</button>');
     }
     if(real.selection.size){$('bulk').classList.remove('hidden');$('bulk').firstChild.textContent=real.selection.size+' sélectionné(s) ';}
-    $('status').textContent=real.sources.length+' source(s) importée(s) · autres gestes en démo';
+    $('status').textContent=real.sources.length+' source(s) importée(s) · classement personnel';
 };
 function openFolder(id){
     scope='sources';real.at=id;real.selection.clear();real.focus=id;real.anchor=null;sel.clear();focus=null;q='';$('search').value='';zoom=1;pan={x:0,y:0};render();
@@ -166,7 +166,8 @@ function selectReal(id,e){
     const keys=[...new Set([...$('content').querySelectorAll('[data-import-id]')].map(x=>x.dataset.importId))];
     if(e.shiftKey && keys.includes(real.anchor) && keys.includes(id)){
         const a=keys.indexOf(real.anchor),b=keys.indexOf(id);
-        real.selection=new Set(keys.slice(Math.min(a,b),Math.max(a,b)+1));
+        const range=keys.slice(Math.min(a,b),Math.max(a,b)+1);
+        real.selection=new Set(e.ctrlKey||e.metaKey?[...real.selection,...range]:range);
     }else if(e.ctrlKey||e.metaKey||e.target.matches('[data-check]')){
         if(real.selection.has(id))real.selection.delete(id);else real.selection.add(id);real.anchor=id;
     }else{real.selection=new Set([id]);real.anchor=id;}
@@ -176,11 +177,15 @@ const demoOnly=()=>toast('Geste de démonstration · la source importée reste e
 for(const type of ['click','dblclick','contextmenu','dragstart','drop','keydown'])document.addEventListener(type,e=>{
     if(!importedScope())return;
     const el=e.target.closest?.('[data-import-id],[data-import-nav],[data-import-demo]');
+    if(type==='dragstart' && el?.dataset.importId){
+        const id=el.dataset.importId;drag={keys:real.selection.has(id)?[...real.selection]:[id],scope:'sources',loc:null};
+        e.stopImmediatePropagation();e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='copy';return;
+    }
     if(!el){
-        if(type==='click' && scope==='sources' && e.target.closest('#selectAll')){
+        if(type==='click' && importedScope() && e.target.closest('#selectAll')){
             e.stopImmediatePropagation();real.selection=new Set([...$('content').querySelectorAll('[data-import-id]')].map(x=>x.dataset.importId));render();return;
         }
-        if(real.selection.size && e.target.closest?.('#bulk') && type==='click'){e.stopImmediatePropagation();if(e.target.closest('[data-action=clear]')){real.selection.clear();real.focus=null;render();}else demoOnly();return;}
+        if(real.selection.size && e.target.closest?.('#bulk') && type==='click'){e.stopImmediatePropagation();if(e.target.closest('[data-action=clear]')){real.selection.clear();real.focus=null;render();}else action(e.target.closest('[data-action]')?.dataset.action);return;}
         if(type==='keydown'&&e.key==='Escape'&&!$('dialog').open){real.selection.clear();real.focus=null;render();}
         if(type==='click'&&e.target.closest?.('[data-scope],[data-nav],[data-pin],[data-item]')){real.selection.clear();real.focus=null;filter='';}
         return;
@@ -189,15 +194,16 @@ for(const type of ['click','dblclick','contextmenu','dragstart','drop','keydown'
     e.preventDefault();e.stopImmediatePropagation();
     const id=el.dataset.importId||el.dataset.importNav;
     if(type==='contextmenu' && id && real.nodes.has(id)){
-        selectReal(id,e);
+        if(!real.selection.has(id))selectReal(id,e);
         const menu=$('menu');
         menu.replaceChildren();
         for(const caption of ['↗ Ouvrir (simulé)','✎ Modifier','☆ Favori Chrime','Associer à un dossier','Déplacer','Retirer du dossier','Ajouter un tag','Corbeille']){
-            const b=document.createElement('button');b.textContent=caption;b.dataset.importDemo='';menu.append(b);
+            const b=document.createElement('button');b.textContent=caption;b.dataset.importDemo='';if(caption==='Associer à un dossier'||caption==='Ajouter un tag')b.dataset.arrange=caption.startsWith('Associer')?'attach':'tag';menu.append(b);
         }
         menu.style.left=Math.min(e.clientX,innerWidth-275)+'px';menu.style.top=Math.min(e.clientY,innerHeight-340)+'px';
         menu.classList.remove('hidden');return;
     }
+    if(type==='click' && el.dataset.arrange){$('menu').classList.add('hidden');action(el.dataset.arrange);return;}
     if(type==='dragstart'||type==='drop'||el.hasAttribute('data-import-demo')||e.target.closest('[data-star]')){
         $('menu').classList.add('hidden');demoOnly();return;
     }

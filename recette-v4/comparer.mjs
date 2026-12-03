@@ -40,6 +40,7 @@ async function launch(label, executable, args=[], profile=null) {
   const events=[];
   ws.onmessage=({data})=>{
     const reply=JSON.parse(data);
+    if(reply.method==='Input.dragIntercepted')events.push(reply.params.data);
     if(reply.method==='Page.fileChooserOpened') events.push(reply.method);
     if(pending.has(reply.id)){
       const {resolve,reject}=pending.get(reply.id);pending.delete(reply.id);

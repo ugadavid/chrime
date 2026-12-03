@@ -10,7 +10,7 @@ const exe=path.resolve(process.argv[2]||'dist/atelier005-final/Chrime.Atelier.ex
 const fixture=name=>path.join(path.dirname(exe),'fixtures',name);
 const equivalent=JSON.parse(await readFile(fixture('univers-reference.json'),'utf8'));
 const gestures=JSON.parse(await readFile(fixture('univers-gestes.json'),'utf8'));
-const id=randomUUID(),dir=path.join(tmpdir(),'Chrime-Atelier-004',id);
+const id=randomUUID(),dir=path.join(tmpdir(),process.env.CHRIME_ATELIER_ESSAI||'Chrime-Atelier-004',id);
 const open=label=>launch(label,exe,['--essai',id],path.join(dir,'WebView2'));
 let app;
 const js=s=>app.js(s);
@@ -48,7 +48,7 @@ async function attach(rid,folder){
 }
 async function snap(p,name){
     await p.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:3,y:3});
-    await pause(500);
+    await until(()=>p.js("$('toast').classList.contains('hidden') || !getComputedStyle($('toast')).opacity || !$('toast').getClientRects().length"));await pause(500);
     const png=await p.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
     await writeFile(path.join(p.folder,name+'.png'),Buffer.from(png.data,'base64'));
 }
