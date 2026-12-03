@@ -60,12 +60,17 @@ internal sealed class Library : IDisposable
         if(size is <14 or >24) throw new InvalidDataException("Taille hors limites.");
         Exec("INSERT OR REPLACE INTO preference VALUES(1,$p0,$p1,$p2,$p3)",null,l,r,dark,size);
     }
-    public bool Import(Preview data,string name,string? profile)
+    public string? SourceHash(string name) => Scalar("SELECT hash FROM source WHERE name=$p0",null,name) as string;
+
+    public bool Import(Preview data,string name,string? profile,string? confirmedHash=null)
     {
         if(string.IsNullOrWhiteSpace(name) || name.Length>120 || profile?.Length>120 || name.Any(char.IsControl) || profile?.Any(char.IsControl)==true)
             throw new InvalidDataException("Nom ou profil invalide (120 caractères maximum).");
         using var tx=db.BeginTransaction();
-        if(Equals(Scalar("SELECT hash FROM source WHERE name=$p0",tx,name),data.Hash)) return false;
+        var previous=Scalar("SELECT hash FROM source WHERE name=$p0",tx,name) as string;
+        if(previous==data.Hash) return false;
+        if(previous!=null && data.Entries.All(e=>e.Url==null) && previous!=confirmedHash)
+            throw new InvalidDataException("Le remplacement sans favori importable doit être confirmé. Validez à nouveau.");
         var now=DateTimeOffset.UtcNow.ToString("O");
         Exec("""
             INSERT INTO source(name,profile,hash,imported) VALUES($p0,$p1,$p2,$p3)

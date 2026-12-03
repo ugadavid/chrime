@@ -92,7 +92,17 @@ internal sealed class MainWindow : Window
                 case "cancel": preview=null; break;
                 case "import" when preview!=null:
                     var profile=msg.GetProperty("profile").GetString()?.Trim();
-                    var changed=library.Import(preview,msg.GetProperty("name").GetString()?.Trim() ?? "",string.IsNullOrEmpty(profile)?null:profile);
+                    var name=msg.GetProperty("name").GetString()?.Trim() ?? "";
+                    string? confirmedHash=null;
+                    if(preview.Entries.All(e=>e.Url==null) && library.SourceHash(name) is string previous && previous!=preview.Hash)
+                    {
+                        var excluded=preview.Warnings.Count(w=>w.StartsWith("Lien exclu"));
+                        var warning=$"Aucun favori importable ({excluded} lien(s) exclu(s)). Les occurrences courantes de « {name} » seront remplacées par {preview.Entries.Count} dossier(s) et zéro lien. Les ressources et leurs provenances seront conservées. Continuer ?";
+                        if(MessageBox.Show(this,warning,"Confirmer le remplacement",MessageBoxButton.YesNoCancel,
+                            MessageBoxImage.Warning,MessageBoxResult.Cancel)!=MessageBoxResult.Yes) break;
+                        confirmedHash=previous;
+                    }
+                    var changed=library.Import(preview,name,string.IsNullOrEmpty(profile)?null:profile,confirmedHash);
                     preview=null;
                     Send("state",library.State());
                     Send("done",changed?"Source enregistrée.":"Fichier identique. Source inchangée.");

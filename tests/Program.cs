@@ -4,6 +4,9 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 
 class Recette
 {
@@ -52,6 +55,60 @@ class Recette
         try { lib.Import(a,"A","Profil changé"); throw new Exception("Échec attendu"); } catch(SqliteException) {}
         Check(!lib.Import(b,"A","Profil 1") && Count("SELECT count(*) FROM occurrence WHERE source=1")==3 && Count("SELECT count(*) FROM source WHERE profile='Profil changé'")==0,"rollback et empreinte conservée");
     }
+    static string Snapshot(SqliteConnection db, bool retainedOnly=false)
+    {
+        var rows=new List<object?[]>();
+        foreach(var table in new[]{"source","occurrence","resource","provenance"})
+        {
+            using var cmd=db.CreateCommand();
+            var filter=retainedOnly ? table switch { "source"=>" WHERE id=2","occurrence"=>" WHERE source=2",_=>"" } : "";
+            cmd.CommandText=$"SELECT * FROM {table}{filter} ORDER BY rowid";
+            using var reader=cmd.ExecuteReader();
+            while(reader.Read()) {
+                var row=new object[reader.FieldCount];
+                reader.GetValues(row);
+                rows.Add(row);
+            }
+        }
+        return JsonSerializer.Serialize(rows);
+    }
+    [DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr window,uint message,IntPtr key,IntPtr flags);
+
+    // Le sélecteur Windows et la confirmation sont pilotés depuis un thread distinct du dispatcher.
+    static Task NativeDialog(string title,string? file=null,string? button=null) => Task.Run(async ()=>{
+        var match=new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty,Environment.ProcessId),
+            new PropertyCondition(AutomationElement.NameProperty,title));
+        for(int i=0;i<150;i++)
+        {
+            var owner=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.ProcessIdProperty,Environment.ProcessId));
+            var dialog=owner?.FindFirst(TreeScope.Subtree,match);
+            if(dialog==null) { await Task.Delay(100); continue; }
+            if(file!=null)
+            {
+                var edit=dialog.FindFirst(TreeScope.Descendants,new AndCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                    new PropertyCondition(AutomationElement.AutomationIdProperty,"1148")));
+                edit??=dialog.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"1148"));
+                if(edit==null) { await Task.Delay(100); continue; }
+                ((ValuePattern)edit.GetCurrentPattern(ValuePattern.Pattern)).SetValue(Path.GetFullPath(file));
+            }
+            if(button==null)
+            {
+                var handle=(IntPtr)dialog.Current.NativeWindowHandle;
+                PostMessage(handle,0x100,(IntPtr)27,IntPtr.Zero);
+                PostMessage(handle,0x101,(IntPtr)27,IntPtr.Zero);
+            }
+            else
+            {
+                var control=dialog.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.AutomationIdProperty,button)));
+                if(control==null) { await Task.Delay(100); continue; }
+                ((InvokePattern)control.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            }
+            return;
+        }
+        throw new Exception("Dialogue Windows introuvable : "+title);
+    });
     static async Task WindowTests()
     {
         var dir=Path.Combine(Root,"fenetre");
@@ -68,8 +125,8 @@ class Recette
             throw new Exception("État non atteint : "+js+" · "+await Js("document.body.innerText.slice(-1600)"));
         }
         async Task Snap(string name) {
-            Directory.CreateDirectory("reports/CHR-002");
-            using var f=File.Create("reports/CHR-002/"+name+".png");
+            Directory.CreateDirectory(Root);
+            using var f=File.Create(Path.Combine(Root,name+".png"));
             await View().CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
         }
         await Until("document.querySelector('#heading')?.textContent==='Mon univers'");
@@ -105,6 +162,55 @@ class Recette
         window.Close();
         window=Open();
         await Until("document.querySelector('#heading')?.textContent==='Mon univers' && prefs.l && prefs.dark && prefs.size===24 && sources.length===1 && entries.length===6");
+        window.Close();
+        window=new MainWindow(dir);
+        window.Show();
+        await Until("sources.length===1");
+        async Task Choose(string file,bool valid=true)
+        {
+            var native=NativeDialog("Importer des favoris Netscape",file,"1");
+            await Js("document.getElementById('import').click()");
+            await native;
+            await Until(valid ? "document.querySelector('dialog').open" : "document.querySelector('#status').textContent.includes('Netscape/Chrome')");
+        }
+        Task<string> Submit(string name)=>Js($"document.querySelector('#sourceName').value='{name}';document.querySelector('#form').requestSubmit()");
+        await Choose(Original);
+        await Submit("Temoin");
+        await Until("sources.length===2 && !document.querySelector('dialog').open");
+        using var db=new SqliteConnection("Data Source="+Path.Combine(dir,"bibliotheque.sqlite"));
+        db.Open();
+        var before=Snapshot(db);
+        var retained=Snapshot(db,true);
+        await Choose("fixtures/glossaire.html",false);
+        Check(Snapshot(db)==before,"glossaire refusé, toutes lignes identiques");
+        await Choose("fixtures/vide.html");
+        async Task Decline(string name,string? button)
+        {
+            var answer=NativeDialog("Confirmer le remplacement",button:button);
+            await Submit(name);
+            await answer;
+            await Until("document.querySelector('dialog').open");
+            Check(Snapshot(db)==before,"remplacement refusé ou annulé : toutes les lignes identiques");
+        }
+        await Decline("atelier","7"); // IDNO
+        await Decline("Temoin",null); // Échap
+        await Js("document.querySelector('#cancel').click()");
+        await Until("!document.querySelector('dialog').open");
+        await Choose("fixtures/exclus.html");
+        await Decline("atelier","2"); // IDCANCEL
+        await Js("document.querySelector('#cancel').click()");
+        await Until("!document.querySelector('dialog').open");
+        await Choose("fixtures/vide.html");
+        var yes=NativeDialog("Confirmer le remplacement",button:"6");
+        await Submit("atelier");
+        await yes;
+        await Until("!document.querySelector('dialog').open && entries.length===6");
+        Check(Snapshot(db,true)==retained,"remplacement confirmé : témoin, ressources et provenances intacts");
+        var after=Snapshot(db);
+        await Choose("fixtures/vide.html");
+        await Submit("atelier");
+        await Until("!document.querySelector('dialog').open && document.querySelector('#status').textContent.includes('identique')");
+        Check(Snapshot(db)==after,"vide identique sans confirmation et sans écriture");
         window.Close();
         Check(true,"fenêtre WebView2, aperçu, annulation, sélection, rendu inerte, rails/focus, taille, thème et réouverture");
     }

@@ -16,6 +16,8 @@ internal record Preview(string Hash, List<Entry> Entries, List<string> Warnings)
         stream.Position = 0;
         // Parseur seul, sans chargeur réseau ni moteur de script.
         var doc = new HtmlParser().ParseDocument(stream);
+        if (!string.Equals(doc.Doctype?.Name, "NETSCAPE-Bookmark-file-1", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Ce HTML n’est pas un export de favoris Netscape/Chrome.");
         var root = doc.QuerySelector("dl") ?? throw new InvalidDataException("Aucune liste Netscape (DL).");
         var result = new Preview(hash, [], []);
         result.Scan(root, null, 0);
