@@ -46,3 +46,17 @@ node recette-v4/atelier.mjs $exe --classement
 Le GUID isole SQLite et WebView2 sous `%TEMP%\Chrime-Atelier-006\<GUID>\`. Chaque pilote annonce son dossier de captures. [Guide pratique](../demo-v4/GUIDE-006.md) · [Source initiale](../fixtures/ranger.html) · [Variante de réimport et dates](../fixtures/retrouver-variante.html)
 
 La recette couvre le DPI de CODEX_VM, les données fictives fournies et les gestes d’entrée Chromium sur les fenêtres des pilotes. Les dialogues Windows sont ciblés par PID. La souris physique, d’autres DPI, les écritures multi-instances et la consommation mémoire de l’historique avec une très grande bibliothèque n’ont pas été évalués.
+
+
+## Clôture · recette indépendante de Dot
+
+**Verdict : atelier.10 prêt pour l’essai utilisateur.** ZIP et SHA de livraison vérifiés. Les trois jalons ont été contrôlés successivement depuis les ateliers.5, .8 et .10. Depuis une nouvelle extraction du ZIP final sur CODEX_VM, j’ai rejoué les quatre parcours avec quatre GUID neufs, ouverture des fenêtres livrées et lectures SQLite.
+
+- **CHR-004 :** dossiers et fiches éditables, même ressource dans deux dossiers sans doublon, accès à la même fiche par les quatre vues, état retrouvé après relance.
+- **CHR-005 :** cases et Ctrl/Maj, glisser-déposer depuis Ranger, déplacement et retrait ciblés, ordre manuel, refus de cycle et du lot incompatible. Un réimport ne remplace ni le classement personnel ni la source témoin.
+- **CHR-006 :** recherche et filtres, séparation des occurrences source et de la fiche personnelle, favoris de dossier et de lien persistants, annulation et rétablissement au clavier et au menu. Annuler un geste n’efface pas l’import qui a suivi. Corbeille persistante, restauration de secours et confirmation de purge vérifiées.
+- **CHR-003 :** import et protections rejoués, dont fichier identique, faux export ou export tronqué, vide, liens tous exclus, annulation et remplacement confirmé. Persistance après arrêt complet vérifiée.
+
+Maquette et ZIP comparés à données égales sur deux fenêtres de 1 244 × 771 pixels. Le diff des quatre vues retrouve 39 / 66 / 99 / 14 pixels respectivement (essentiellement des contours) et zéro avec les deux volets repliés en sombre. Dans la zone centrale de Ranger : 14 pixels de bord en clair, zéro en sombre. J’ai également regardé les captures des résultats réels, du dépôt et des confirmations, plutôt que de me fier au seul diff. Le blob de la V4 originale est intact.
+
+Lancement normal sur une bibliothèque neuve, sans migration ; les anciennes bibliothèques et livraisons ne sont pas modifiées. L’ouverture réelle dans Chrome, la sauvegarde/restauration de bibliothèque, l’installateur et les finitions de la barre de titre restent hors chantier. Un seul DPI de Windows a été testé, sur CODEX_VM avec des données fictives ; ni Zenith Ice ni une campagne multi-instance. Clôture à CHR-006.
