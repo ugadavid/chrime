@@ -16,6 +16,8 @@ Conception, 3 décembre 2026. Chrime est un nom de code. Technologie et licence 
 - Import HTML des favoris, conservation de la provenance et ouverture multiprofil sans extension en V1.
 - Interface colorée, lisible et personnalisable.
 
+Le [périmètre fonctionnel V1](PERIMETRE_V1.md) rassemble les fonctionnalités retenues et les pistes reportées.
+
 ## Dépôt
 
 - [missions](missions/) : briefs autorisés.
