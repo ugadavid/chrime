@@ -1,40 +1,97 @@
 using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Windows;
+using Chrime;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        string root;
+        if (args.Length == 0)
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-003");
+        else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-003",session.ToString());
+        else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
+
         var view = new WebView2();
-        var window = new Window { Title = "Chrime — Démo visuelle V4", Width = 1260, Height = 810, Content = view };
-        window.Loaded += async (_, _) =>
+        var window = new Window { Title = "Chrime — Atelier V4 · import réel, autres gestes en démo", Width = 1260, Height = 810, Content = view };
+        Library? library=null;
+        const string page="https://atelier-003.invalid/chrime-v4.html";
+        Preview? preview=null;
+        string? file=null;
+        bool busy=false;
+        void Send(string kind,object? value) => view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {kind,value}));
+        void Message(string json)
         {
-            try
-            {
-                var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Trucabule", "Chrime-DemoV4", "WebView2");
-                var environment = await CoreWebView2Environment.CreateAsync(null, profile);
-                await view.EnsureCoreWebView2Async(environment);
-                const string page = "https://demo-v4.invalid/chrime-v4.html";
-                var core = view.CoreWebView2;
-                core.Settings.AreHostObjectsAllowed = false;
-                core.Settings.IsWebMessageEnabled = false;
-                core.SetVirtualHostNameToFolderMapping("demo-v4.invalid", Path.Combine(AppContext.BaseDirectory, "surface"),
-                    CoreWebView2HostResourceAccessKind.Deny);
-                core.NavigationStarting += (_, e) => e.Cancel = e.Uri != page;
-                core.NewWindowRequested += (_, e) => e.Handled = true;
+            if(library==null || busy || view.CoreWebView2.Source!=page) return;
+            busy=true;
+            try {
+                if(json.Length>2048) throw new InvalidDataException("Message trop long.");
+                using var msg=JsonDocument.Parse(json);
+                var data=msg.RootElement;
+                switch(data.GetProperty("cmd").GetString())
+                {
+                    case "state": Send("state",library.State()); break;
+                    case "choose":
+                        preview=null; file=null;
+                        var picker=new OpenFileDialog {Title="Importer des favoris Netscape",Filter="Favoris HTML|*.html;*.htm"};
+                        if(picker.ShowDialog(window)!=true) break;
+                        file=picker.FileName;
+                        preview=Preview.Read(file);
+                        Send("preview",new { entries=preview.Entries.Take(12),folders=preview.Entries.Count(e=>e.Url==null),
+                            links=preview.Entries.Count(e=>e.Url!=null),warnings=preview.Warnings.GroupBy(w=>w).Select(g=>$"{g.Count()} × {g.Key}") });
+                        break;
+                    case "cancel": preview=null; file=null; break;
+                    case "import" when preview!=null && file!=null:
+                        var name=data.GetProperty("name").GetString()?.Trim()??"";
+                        var profile=data.GetProperty("profile").GetString()?.Trim();
+                        string? consent=null;
+                        if(preview.Entries.All(e=>e.Url==null) && library.SourceHash(name) is string previous && previous!=preview.Hash)
+                        {
+                            var warning=$"Remplacer les occurrences courantes de « {name} » par {preview.Entries.Count} dossier(s) et zéro lien importable ? Les ressources et provenances seront conservées.";
+                            if(MessageBox.Show(window,warning,"Confirmer le remplacement",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)!=MessageBoxResult.Yes) break;
+                            consent=previous;
+                        }
+                        using(var stream=File.OpenRead(file))
+                        {
+                            if(stream.Length>4*1024*1024 || Convert.ToHexString(SHA256.HashData(stream))!=preview.Hash)
+                                throw new InvalidDataException("Le fichier a changé. Annulez et choisissez-le à nouveau.");
+                            var changed=library.Import(preview,name,string.IsNullOrEmpty(profile)?null:profile,consent);
+                            preview=null; file=null;
+                            Send("state",library.State());
+                            Send("done",new {name,changed});
+                        }
+                        break;
+                }
+            } catch(Exception ex) { Send("error",ex.Message); }
+            finally { busy=false; }
+        }
+        window.Loaded += async (_,_) => {
+            try {
+                Directory.CreateDirectory(root);
+                library=new Library(Path.Combine(root,"bibliotheque.sqlite"));
+                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
+                await view.EnsureCoreWebView2Async(env);
+                var core=view.CoreWebView2;
+                core.Settings.AreHostObjectsAllowed=false;
+                core.SetVirtualHostNameToFolderMapping("atelier-003.invalid",Path.Combine(AppContext.BaseDirectory,"surface"),CoreWebView2HostResourceAccessKind.Deny);
+                core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=page;
+                core.FrameNavigationStarting+=(_,e)=>e.Cancel=true;
+                core.NewWindowRequested+=(_,e)=>e.Handled=true;
+                core.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
+                core.WebMessageReceived+=(_,e)=>{if(e.Source==page) {var json=e.WebMessageAsJson; window.Dispatcher.InvokeAsync(()=>Message(json));}};
+                var script=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"));
+                await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==="+JsonSerializer.Serialize(page)+")document.addEventListener('DOMContentLoaded',()=>{"+script+"\n});");
                 core.Navigate(page);
-            }
-            catch (Exception error)
-            {
-                MessageBox.Show(window, error.Message, "Ouverture de la démo V4");
-                window.Close();
-            }
+            } catch(Exception ex) {MessageBox.Show(window,ex.Message,"Ouverture de Chrime");window.Close();}
         };
-        window.Closed += (_, _) => view.Dispose();
+        window.Closed+=(_,_)=>{view.Dispose();library?.Dispose();};
         new Application().Run(window);
     }
 }

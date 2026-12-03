@@ -1,0 +1,198 @@
+// This script is installed only on the local workshop page, after the original V4 has initialized.
+const style=document.createElement('style');
+style.textContent='[data-import-id] .grow,[data-import-nav],.tile[data-import-nav] strong,#detail:has([data-import-demo]){min-width:0;overflow-wrap:anywhere}';
+document.head.append(style);
+const send = (cmd, fields={}) => chrome.webview.postMessage({cmd,...fields});
+const real = {nodes:new Map(), children:new Map(), sources:[], at:'root', selection:new Set(), focus:null, anchor:null};
+const importedScope = () => scope==='sources' || scope==='split';
+const children = id => real.children.get(id) || [];
+const branch = function*(id) {
+    for(const n of children(id)) { yield n; if(n.folder) yield* branch(n.id); }
+};
+function project(state) {
+    real.nodes.clear(); real.children.clear(); real.sources=state.sources;
+    function add(n) {
+        real.nodes.set(n.id,n);
+        if(!real.children.has(n.parent)) real.children.set(n.parent,[]);
+        real.children.get(n.parent).push(n);
+    }
+    for(const s of state.sources) add({id:'s'+s.id,parent:'root',name:s.name,folder:true,source:s,icon:'🌐'});
+    const sources=new Map(state.sources.map(s=>[s.id,s]));
+    for(const e of state.entries) {
+        const prefix='s'+e.source+'n';
+        add({id:prefix+e.id,parent:e.parent==null?'s'+e.source:prefix+e.parent,name:e.title,
+            folder:e.resource==null,source:sources.get(e.source),resource:e.resource,url:e.url,
+            added:e.added,modified:e.modified,icon:e.resource==null?'📁':'↗'});
+    }
+    if(!real.nodes.has(real.at)) real.at='root';
+    real.selection.clear(); real.focus=real.anchor=null;
+}
+function trail(n) {
+    const names=[];
+    while(n) {names.unshift(n.name); n=real.nodes.get(n.parent);}
+    return names.join(' / ');
+}
+const displayDate = t => t==null?'Date inconnue':new Date(t*1000).toLocaleDateString('fr-FR');
+function matchesImport(n) {
+    return (!filter || n.source.profile===filter) && (!q || [n.name,n.url,trail(n)].filter(Boolean).join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+}
+const marked = id => real.selection.has(id)?'selected':'';
+function sourceRow(n) {
+    // Use the original V4 row, with an occurrence ID and an explicit source caption.
+    const x={...n,tags:[],note:'',profile:n.source.profile||'',date:null};
+    const el=document.createElement('template');
+    el.innerHTML=row(n.folder?'f':'r',x,trail(n)+' · '+displayDate(n.added));
+    const r=el.content.firstElementChild;
+    r.dataset.importId=n.id; r.classList.toggle('selected',real.selection.has(n.id));
+    r.querySelector('input').checked=real.selection.has(n.id);
+    r.title=n.name;
+    return r.outerHTML;
+}
+function sourceTreeHtml(id,depth,withRows) {
+    return children(id).map(n=>{
+        if(!n.folder) return withRows&&matchesImport(n)?'<div style="padding-left:'+depth*12+'px">'+sourceRow(n)+'</div>':'';
+        return '<div class="nav" style="padding-left:'+depth*12+'px"><button class="name '+(real.at===n.id?'current':'')+'" data-import-nav="'+n.id+'" title="'+E(n.name)+'">▾ '+n.icon+' '+E(n.name)+'</button></div>'+sourceTreeHtml(n.id,depth+1,withRows);
+    }).join('');
+}
+function sourceTiles(nodes) {
+    let html='',grid=false;
+    for(const n of nodes) {
+        if(n.folder!==grid){html+=n.folder?'<div class="grid">':'</div>';grid=n.folder;}
+        html+=n.folder?'<div class="tile '+marked(n.id)+'" style="--c:#d4a36a" data-import-nav="'+n.id+'" title="'+E(n.name)+'"><div class="emoji">'+n.icon+'</div><strong>'+E(n.name)+'</strong><div class="meta">Structure importée</div></div>':sourceRow(n);
+    }
+    return html+(grid?'</div>':'');
+}
+function sourceGraph(nodes) {
+    // Feed the original graph layout only the visible source hierarchy. It is a pure renderer.
+    const folders=nodes.filter(n=>n.folder).slice(0,14);
+    const ids=new Set(folders.map(n=>n.id));
+    const linksInView=nodes.filter(n=>!n.folder && (n.parent===real.at || ids.has(n.parent))).slice(0,16);
+    const previous={db,scope,loc,q,filter};
+    const center=real.nodes.get(real.at)?.name||'Sources Chrome';
+    try {
+        const folderData=folders.map(n=>({...n,parent:ids.has(n.parent)?n.parent:'root',color:'#d4a36a'}));
+        db={folders:folderData,links:linksInView.map(n=>({...n,folders:[ids.has(n.parent)?n.parent:'root'],profile:n.source.profile||'',tags:[],note:'',date:''}))};
+        scope='mine';loc='root';q='';filter='';
+        const template=document.createElement('template');
+        template.innerHTML=graph();
+        const label=template.content.querySelector('[data-node=center] text');
+        if(label)label.textContent=center.length>21?center.slice(0,20)+'…':center;
+        for(const el of template.content.querySelectorAll('[data-node]:not([data-node=center])')){
+            el.dataset.importId=el.dataset.node.slice(2);
+            const title=document.createElementNS('http://www.w3.org/2000/svg','title');
+            title.textContent=real.nodes.get(el.dataset.importId).name;el.append(title);
+        }
+        const note=template.content.querySelector('p.small');
+        if(note)note.textContent='Graphe local : maximum 14 dossiers et 16 occurrences. Les liens suivent leur dossier source.';
+        const box=document.createElement('div');box.append(template.content);return box.innerHTML;
+    } finally {db=previous.db;scope=previous.scope;loc=previous.loc;q=previous.q;filter=previous.filter;}
+}
+const originalRender=render;
+render=function(){
+    originalRender();
+    if(!importedScope())return;
+    const current=real.nodes.get(real.at);
+    if(scope==='sources'){
+        $('tree').innerHTML='<button class="panelbtn" data-import-nav="root">🌐 Toutes les sources</button>'+sourceTreeHtml('root',0,false);
+        $('heading').textContent=q?'Résultats de recherche':current?.name||'Sources Chrome';
+        $('crumb').textContent='Sources Chrome'+(current?' / '+trail(current):'');
+        $('subtitle').textContent='Imports HTML en lecture seule. Les gestes de rangement restent en démonstration.';
+        const profiles=[...new Set(real.sources.map(s=>s.profile).filter(Boolean))];
+        $('profileFilter').replaceChildren(new Option('Tous les profils',''),...profiles.map(p=>new Option(p,p)));
+        $('profileFilter').value=filter;
+        const descendants=[...branch(real.at)].filter(matchesImport);
+        const items=(q||filter?descendants:children(real.at));
+        const sortItems=items=>sort==='manual'?items:[...items].sort((a,b)=>sort==='alpha'?a.name.localeCompare(b.name,'fr'):(sort==='new'?-1:1)*((a.added??0)-(b.added??0)));
+        const out=view==='graph'?sourceGraph(descendants):view==='tiles'?sourceTiles(sortItems(items)):
+            view==='tree'&&!q&&!filter?sourceTreeHtml(real.at,0,true):sortItems(descendants).map(sourceRow).join('');
+        $('content').innerHTML=out||'<div class="empty">Aucun élément importé dans cette vue.</div>';
+    }else{
+        $('content').querySelector('.split section').innerHTML='<h2>🌐 Sources Chrome</h2>'+sourceTreeHtml('root',0,true);
+        $('subtitle').textContent='Sources importées en lecture seule · rangement en démonstration.';
+    }
+    const n=real.nodes.get(real.focus);
+    if(n){
+        $('detail').innerHTML='<h2>'+n.icon+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout :</strong> '+displayDate(n.added)+'</p><p><strong>Modification :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo>↗ Ouvrir (simulation)</button>');
+    }
+    if(real.selection.size){$('bulk').classList.remove('hidden');$('bulk').firstChild.textContent=real.selection.size+' sélectionné(s) ';}
+    $('status').textContent=real.sources.length+' source(s) importée(s) · autres gestes en démo';
+};
+function openFolder(id){
+    scope='sources';real.at=id;real.selection.clear();real.focus=id;real.anchor=null;sel.clear();focus=null;q='';$('search').value='';zoom=1;pan={x:0,y:0};render();
+}
+function selectReal(id,e){
+    const keys=[...new Set([...$('content').querySelectorAll('[data-import-id]')].map(x=>x.dataset.importId))];
+    if(e.shiftKey && keys.includes(real.anchor) && keys.includes(id)){
+        const a=keys.indexOf(real.anchor),b=keys.indexOf(id);
+        real.selection=new Set(keys.slice(Math.min(a,b),Math.max(a,b)+1));
+    }else if(e.ctrlKey||e.metaKey||e.target.matches('[data-check]')){
+        if(real.selection.has(id))real.selection.delete(id);else real.selection.add(id);real.anchor=id;
+    }else{real.selection=new Set([id]);real.anchor=id;}
+    sel.clear();focus=null;real.focus=id;render();
+}
+const demoOnly=()=>toast('Geste de démonstration · la source importée reste en lecture seule.');
+for(const type of ['click','dblclick','contextmenu','dragstart','drop','keydown'])document.addEventListener(type,e=>{
+    if(!importedScope())return;
+    const el=e.target.closest?.('[data-import-id],[data-import-nav],[data-import-demo]');
+    if(!el){
+        if(type==='click' && scope==='sources' && e.target.closest('#selectAll')){
+            e.stopImmediatePropagation();real.selection=new Set([...$('content').querySelectorAll('[data-import-id]')].map(x=>x.dataset.importId));render();return;
+        }
+        if(real.selection.size && e.target.closest?.('#bulk') && type==='click'){e.stopImmediatePropagation();if(e.target.closest('[data-action=clear]')){real.selection.clear();real.focus=null;render();}else demoOnly();return;}
+        if(type==='keydown'&&e.key==='Escape'&&!$('dialog').open){real.selection.clear();real.focus=null;render();}
+        if(type==='click'&&e.target.closest?.('[data-scope],[data-nav],[data-pin],[data-item]')){real.selection.clear();real.focus=null;filter='';}
+        return;
+    }
+    if(type==='keydown' && !['Enter',' '].includes(e.key))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const id=el.dataset.importId||el.dataset.importNav;
+    if(type==='contextmenu' && id && real.nodes.has(id)){
+        selectReal(id,e);
+        const menu=$('menu');
+        menu.replaceChildren();
+        for(const caption of ['↗ Ouvrir (simulé)','✎ Modifier','☆ Favori Chrime','Associer à un dossier','Déplacer','Retirer du dossier','Ajouter un tag','Corbeille']){
+            const b=document.createElement('button');b.textContent=caption;b.dataset.importDemo='';menu.append(b);
+        }
+        menu.style.left=Math.min(e.clientX,innerWidth-275)+'px';menu.style.top=Math.min(e.clientY,innerHeight-340)+'px';
+        menu.classList.remove('hidden');return;
+    }
+    if(type==='dragstart'||type==='drop'||el.hasAttribute('data-import-demo')||e.target.closest('[data-star]')){
+        $('menu').classList.add('hidden');demoOnly();return;
+    }
+    if(el.hasAttribute('data-import-nav') || (type==='dblclick'&&real.nodes.get(id)?.folder))openFolder(id);
+    else if(type==='dblclick')demoOnly();else selectReal(id,e);
+},true);
+$('import').textContent='Importer des favoris…';
+$('import').onclick=()=>send('choose');
+let previewOpen=false;
+$('dialog').addEventListener('close',()=>{if(previewOpen){previewOpen=false;send('cancel');}});
+chrome.webview.addEventListener('message',({data:{kind,value}})=>{
+    if(kind==='state'){project(value);render();return;}
+    if(kind==='error'){toast(value);if(previewOpen)$('importError').textContent=value;return;}
+    if(kind==='done'){
+        previewOpen=false;$('dialog').close();
+        const source=real.sources.find(s=>s.name===value.name);
+        openFolder('s'+source.id);toast(value.changed?'Source enregistrée.':'Fichier identique. Source inchangée.');return;
+    }
+    if(kind!=='preview')return;
+    const options=real.sources.map(s=>'<option value="'+s.id+'">'+E(s.name)+'</option>').join('');
+    const depth=new Map();
+    const sample=value.entries.map(e=>{
+        const level=e.Parent==null?0:(depth.get(e.Parent)??0)+1;
+        depth.set(e.Id,level);
+        const name=e.Title.length>72?e.Title.slice(0,71)+'…':e.Title;
+        return '<div class="small" style="padding-left:'+Math.min(level,8)*12+'px" title="'+E(e.Title)+'">'+(e.Url==null?'📁 ':'↗ ')+E(name)+'</div>';
+    }).join('');
+    modal('Import HTML — aperçu','<p>'+value.folders+' dossier(s) · '+value.links+' lien(s) importable(s)</p>'+
+      value.warnings.map(w=>'<p class="small">'+E(w)+'</p>').join('')+sample+(value.entries.length<value.folders+value.links?'<p class="small">Premières entrées de l’export.</p>':'')+
+      '<label>Source<select id="importSource"><option value="">Nouvelle source</option>'+options+'</select></label>'+
+      field('Nom de la nouvelle source','importName')+field('Profil source déclaré (facultatif)','importProfile')+'<p id="importError"></p>',()=>{
+        const source=real.sources.find(s=>String(s.id)===$('importSource').value);
+        const name=source?.name||$('importName').value.trim();
+        if(!name || (!source && real.sources.some(s=>s.name===name))){$('importError').textContent='Saisissez un nouveau nom ou choisissez la source existante.';return false;}
+        send('import',{name,profile:$('importProfile').value});return false;
+    });
+    previewOpen=true;
+    $('importSource').onchange=()=>{const s=real.sources.find(s=>String(s.id)===$('importSource').value);$('importName').disabled=!!s;$('importName').value=s?.name||'';$('importProfile').value=s?.profile||'';};
+});
+send('state');

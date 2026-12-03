@@ -17,10 +17,10 @@ async function until(fn) {
   }
   throw Error('Délai de recette dépassé');
 }
-async function launch(label, executable) {
+async function launch(label, executable, args=[]) {
   const folder = path.join(root,label);
   await mkdir(folder,{recursive:true});
-  const child = spawn(path.resolve(executable),[],{env:{...process.env,
+  const child = spawn(path.resolve(executable),args,{env:{...process.env,
     WEBVIEW2_USER_DATA_FOLDER:path.join(folder,'profil'),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0 --remote-debugging-address=127.0.0.1'}});
   children.push(child);
@@ -64,7 +64,7 @@ const measurement = `(()=>{
     rects:Object.fromEntries(['.menubar','header','#favoritesBar','#leftPanel','main','#rightPanel','#heading','#graph'].filter(s=>document.querySelector(s)).map(s=>[s,rect(document.querySelector(s))]))};
 })()`;
 const summary={};
-async function verifyPage(p) {
+async function verifyPage(p, workshop=false) {
   const {js,call}=p;
   async function state(name) {
     await pause(450);
@@ -120,6 +120,7 @@ async function verifyPage(p) {
   assert.ok(await js("!$('menu').classList.contains('hidden')"));
   await js("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
   assert.ok(await js("$('menu').classList.contains('hidden')"));
+  if(workshop)return;
   await click('.menubar summary');await click('#import');assert.equal(await js("$('dialog').open"),true);
   await js("$('form').requestSubmit()");
   assert.ok(await js("db.links.some(r=>r.url==='https://example.org/reference')"));
@@ -138,6 +139,8 @@ async function verifyPage(p) {
   assert.ok(await js("db.links.some(r=>r.url==='https://example.org/reference')"));
   await call('Page.reload');await until(()=>js("document.querySelector('#size')?.value==='20' && document.body.classList.contains('dark') && db.links.some(r=>r.url==='https://example.org/reference')"));
 }
+export {launch, verifyPage, root, children, summary, until, pause};
+if(import.meta.filename===path.resolve(process.argv[1]))
 try{
   const ref=await launch('reference','recette-v4/reference/bin/Release/net10.0-windows/win-x64/ReferenceV4.exe');
   const app=await launch('paquet',process.argv[2] || 'dist/demo-v4-extraite/Chrime.DemoV4.exe');

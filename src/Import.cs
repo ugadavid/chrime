@@ -1,4 +1,6 @@
 using AngleSharp.Dom;
+using AngleSharp.Html;
+using AngleSharp.Text;
 using AngleSharp.Html.Parser;
 using System.IO;
 using System.Security.Cryptography;
@@ -19,9 +21,59 @@ internal record Preview(string Hash, List<Entry> Entries, List<string> Warnings)
         if (!string.Equals(doc.Doctype?.Name, "NETSCAPE-Bookmark-file-1", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Ce HTML n’est pas un export de favoris Netscape/Chrome.");
         var root = doc.QuerySelector("dl") ?? throw new InvalidDataException("Aucune liste Netscape (DL).");
+        stream.Position = 0;
+        VerifyStructure(stream);
+        foreach (var container in root.QuerySelectorAll("dl,dt,p").Prepend(root))
+        {
+            if (container.ChildNodes.OfType<IText>().Any(t=>!string.IsNullOrWhiteSpace(t.Data)) ||
+                container.Children.Any(e=>e.LocalName is not ("dt" or "dd" or "p" or "h3" or "a" or "dl" or "hr" or "script")))
+                throw new InvalidDataException("Contenu inattendu dans la liste de favoris.");
+        }
         var result = new Preview(hash, [], []);
         result.Scan(root, null, 0);
         return result;
+    }
+
+    // The HTML tree builder repairs truncated lists. Check the export boundaries before accepting that tree.
+    private static void VerifyStructure(Stream stream)
+    {
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, true, leaveOpen: true);
+        using var tokenizer = new HtmlTokenizer(new TextSource(reader.ReadToEnd()), HtmlEntityProvider.ResolverExtended);
+        int depth = 0, roots = 0;
+        string? entry = null;
+        bool waitingForEntry = false;
+        void Invalid() => throw new InvalidDataException("Export de favoris incomplet ou structure de liste invalide.");
+        while (true)
+        {
+            var token = tokenizer.Get();
+            if (token.Type == HtmlTokenType.EndOfFile) break;
+            bool start = token.Type == HtmlTokenType.StartTag;
+            if (!start && token.Type != HtmlTokenType.EndTag) continue;
+            if (token.Name == "dl")
+            {
+                if (entry != null || waitingForEntry) Invalid();
+                if (start) { if (depth++ == 0) roots++; }
+                else if (--depth < 0) Invalid();
+                if(depth > 65) Invalid();
+            }
+            else if (depth > 0 && token.Name == "dt" && start)
+            {
+                if(waitingForEntry || entry != null) Invalid();
+                waitingForEntry = true;
+            }
+            else if (depth > 0 && token.Name is "a" or "h3")
+            {
+                if (start)
+                {
+                    if (!waitingForEntry || entry != null) Invalid();
+                    entry = token.Name;
+                    waitingForEntry = false;
+                }
+                else { if (entry != token.Name) Invalid(); entry = null; }
+            }
+            else if(depth > 0 && token.Name == "dd" && waitingForEntry) Invalid();
+        }
+        if (roots != 1 || depth != 0 || entry != null || waitingForEntry) Invalid();
     }
 
     private void Scan(IElement list, int? parent, int level)
