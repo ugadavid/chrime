@@ -123,7 +123,7 @@ internal record Preview(string Hash, List<Entry> Entries, List<string> Warnings)
         }
     }
 
-    private static bool Allowed(string? url) =>
+    internal static bool Allowed(string? url) =>
         url != null && url == url.Trim() && !url.Any(char.IsControl) && !url.Contains('\\') &&
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" &&
         uri.Host.Length > 0 && uri.UserInfo.Length == 0 &&

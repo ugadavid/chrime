@@ -17,14 +17,14 @@ async function until(fn) {
   }
   throw Error('Délai de recette dépassé');
 }
-async function launch(label, executable, args=[]) {
+async function launch(label, executable, args=[], profile=null) {
   const folder = path.join(root,label);
   await mkdir(folder,{recursive:true});
   const child = spawn(path.resolve(executable),args,{env:{...process.env,
-    WEBVIEW2_USER_DATA_FOLDER:path.join(folder,'profil'),
+    WEBVIEW2_USER_DATA_FOLDER:profile||path.join(folder,'profil'),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0 --remote-debugging-address=127.0.0.1'}});
   children.push(child);
-  const portFile = path.join(folder,'profil','EBWebView','DevToolsActivePort');
+  const portFile = path.join(profile||path.join(folder,'profil'),'EBWebView','DevToolsActivePort');
   const target = await until(async () => {
     try {
       const port = (await readFile(portFile,'utf8')).split(/\r?\n/)[0];

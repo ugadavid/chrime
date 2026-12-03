@@ -1,20 +1,20 @@
-# Chrime 0.1.0-atelier.4 · Import HTML réel dans la V4
+# Chrime 0.1.0-atelier.5 · Mon univers
 
-Extraire tout le ZIP Windows x64 puis lancer **Chrime.Atelier.exe**. .NET est inclus. Microsoft Edge WebView2 Runtime Evergreen x64 doit être installé. L’import et la consultation de Sources Chrome utilisent SQLite. Mon univers, le classement, les favoris, la corbeille, les ouvertures et les sauvegardes JSON utilisent les exemples de démonstration.
+Extraire tout le ZIP Windows x64 puis ouvrir **Chrime.Atelier.exe**. La bibliothèque normale commence vide dans `%LOCALAPPDATA%\Trucabule\Chrime-Atelier-004`. WebView2 Evergreen x64 est requis. .NET et SQLite sont embarqués.
 
-Pour chaque recette indépendante, depuis le répertoire extrait ouvrir PowerShell :
+Pour un essai neuf, dans le dossier extrait :
 
 ```powershell
 $id = [guid]::NewGuid().ToString()
 .\Chrime.Atelier.exe --essai $id
 ```
 
-Conserver cet identifiant pour rouvrir le même essai après fermeture complète. SQLite et le profil WebView2 se trouvent sous `%TEMP%\Chrime-Atelier-003\<id>\`. Un autre GUID crée un autre essai. Le lancement normal utilise `%LOCALAPPDATA%\Trucabule\Chrime-Atelier-003\`.
+Conserver le GUID pour la relance. La base `bibliotheque.sqlite` et le dossier `WebView2` se trouvent ensemble dans `%TEMP%\Chrime-Atelier-004\<GUID>\`. Utiliser un autre GUID pour un autre essai.
 
-1. Fichier → Importer des favoris. Choisir `fixtures/atelier-003.html`. Attendre 4 dossiers, 3 occurrences acceptées et 2 exclusions. Annuler une fois puis recommencer, nommer la source **Atelier** et déclarer le profil fictif **Essai**. Les dossiers Atelier sont distincts. Le premier contient le dossier vide et Notes, le second le titre long. Les deux occurrences de la même URL gardent leurs titres. La fiche donne le texte intégral et le chemin.
-2. Parcourir Tuiles, Arbre, Liste et Graphe dans Sources Chrome, puis Ranger pour le volet scindé. La lecture d’une occurrence reste indépendante du rangement de démonstration. Les sauvegardes de démo concernent le jeu fictif de Mon univers.
-3. Refaire l’import sous **Témoin**, puis sélectionner explicitement **Atelier** avec le même fichier. Le message annonce un fichier identique. Avec `atelier-variante.html`, Atelier passe à 1 dossier et 2 liens. Témoin conserve 7 occurrences. Les ressources et les anciennes provenances utiles restent dans SQLite.
-4. `glossaire.html` et `incomplet.html` doivent être refusés avant aperçu. Pour `vide.html` ou `exclus.html`, choisir Atelier et valider. La confirmation Windows nomme la source. Essayer Non, Échap et Annuler, puis Oui sur le vide. Seule la vue courante d’Atelier devient vide. Le même vide reste ensuite sans effet.
-5. Fermer complètement et relancer avec le même identifiant pour retrouver les deux sources. Les scripts de recette dans `recette-v4` et le rapport CHR-003 détaillent la comparaison avec l’original. Les notices des composants redistribués sont dans `notices`.
+1. Avec les valeurs de `fixtures/univers-gestes.json`, ouvrir **Créer → Dossier**, saisir Écriture, choisir une icône, une couleur, une date et valider. Créer Brouillons en choisissant Écriture comme parent. Sélectionner ce sous-dossier et utiliser **Modifier** dans sa fiche pour le renommer Textes en cours. Contrôler la date de création du dossier.
+2. Depuis Mon univers à la racine, ouvrir **Créer → Lien**. Renseigner le titre, l’URL exacte, les tags et le commentaire. Une date d’ajout vide reste inconnue. Retrouver le lien dans **À classer**. Modifier son titre dans la fiche. Aucun profil d’ouverture n’est attribué.
+3. Clic droit sur le lien → **Associer à un dossier**. Choisir Écriture. Reprendre la même fiche et l’associer à Textes en cours. Dans chacun des dossiers, la vue Tuiles permet de choisir cette ressource. En Arbre elle se retrouve dans les deux branches. En Liste, un même identifiant de ressource vise une seule fiche. À la racine, le Graphe présente un nœud de lien et deux arêtes vers les dossiers. Refaire l’association pour vérifier l’absence de doublon.
+4. Fermer puis relancer avec le même GUID. Vérifier noms, dates, commentaire, tags et deux rattachements. Le menu Fichier permet toujours l’import HTML. Pour la régression, choisir `fixtures/atelier-003.html` (4 dossiers, 3 liens acceptés, 2 exclus), créer une source puis essayer `glossaire.html`, qui doit être refusé.
+5. La fixture `univers-reference.json` décrit les mêmes deux dossiers et la même ressource pour les deux surfaces de comparaison. Le pilote crée les éléments dans la vraie fenêtre sur un GUID neuf et charge les mêmes données fictives dans la fenêtre de référence. Depuis la racine du dépôt, compiler la référence en Release puis lancer `node recette-v4/univers.mjs "C:\chemin\extrait\Chrime.Atelier.exe"`. Les PNG et mesures sont dans le dossier temporaire annoncé. Les deux fichiers JSON servent uniquement à la recette.
 
-Pour contrôler le placement, ouvrir le graphe à la racine de la source Atelier, puis importer graphe-dense.html sous un nouveau nom. Le graphe dense contient 14 dossiers, 16 liens et le centre. Tester les commandes de zoom et sélectionner les nœuds pour lire leurs fiches.
+Le rangement par glisser-déposer, les opérations par lot, les favoris, la corbeille, annuler/rétablir, la sauvegarde/restauration métier et l’ouverture de Chrome sont réservés à d’autres jalons.

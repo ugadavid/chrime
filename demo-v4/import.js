@@ -64,7 +64,7 @@ function sourceTiles(nodes) {
 }
 // Keep the original radial coordinates whenever all frames are clear. In a crowded
 // graph, reserve a cell near each radial position, starting with the central node.
-function separateImportNodes(fragment) {
+function separateNodes(fragment) {
     const groups=[...fragment.querySelectorAll('#graphLayer > g[data-node]')];
     const nodes=groups.map(group=>{
         const rect=group.querySelector('rect');
@@ -92,14 +92,16 @@ function separateImportNodes(fragment) {
         node.group.setAttribute('transform','translate('+(x-node.x)+' '+(y-node.y)+')');
         positions.set(node.id,{x,y});
     }
-    // The V4 emits one edge per imported occurrence in the same order as its node.
-    const edges=fragment.querySelectorAll('#graphLayer > path');
-    nodes.slice(1).forEach((node,i)=>{
-        const from=positions.get(node.id);
-        const parent=real.nodes.get(node.id.slice(2)).parent;
-        const to=positions.get('f:'+parent)||positions.get('center');
-        edges[i].setAttribute('d','M'+from.x+' '+from.y+' L'+to.x+' '+to.y);
-    });
+    // Reattach every original SVG edge, including all associations of a shared resource.
+    function endpoint(x,y){
+        const nearest=nodes.reduce((best,n)=>Math.hypot(n.x-x,n.y-y)<Math.hypot(best.x-x,best.y-y)?n:best);
+        return positions.get(nearest.id);
+    }
+    for(const edge of fragment.querySelectorAll('#graphLayer > path')){
+        const [x1,y1,x2,y2]=edge.getAttribute('d').slice(1).replace('L',' ').trim().split(/\s+/).map(Number);
+        const a=endpoint(x1,y1),b=endpoint(x2,y2);
+        edge.setAttribute('d','M'+a.x+' '+a.y+' L'+b.x+' '+b.y);
+    }
 }
 function sourceGraph(nodes) {
     // Feed the original graph layout only the visible source hierarchy. It is a pure renderer.
@@ -114,7 +116,7 @@ function sourceGraph(nodes) {
         scope='mine';loc='root';q='';filter='';
         const template=document.createElement('template');
         template.innerHTML=graph();
-        separateImportNodes(template.content);
+        separateNodes(template.content);
         const label=template.content.querySelector('[data-node=center] text');
         if(label)label.textContent=center.length>21?center.slice(0,20)+'…':center;
         for(const el of template.content.querySelectorAll('[data-node]:not([data-node=center])')){

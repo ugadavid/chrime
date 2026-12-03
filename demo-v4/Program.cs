@@ -14,15 +14,15 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-003");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-004");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-003",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-004",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var view = new WebView2();
-        var window = new Window { Title = "Chrime — Atelier V4 · import réel, autres gestes en démo", Width = 1260, Height = 810, Content = view };
+        var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
-        const string page="https://atelier-003.invalid/chrime-v4.html";
+        const string page="https://atelier-004.invalid/chrime-v4.html";
         Preview? preview=null;
         string? file=null;
         bool busy=false;
@@ -32,12 +32,18 @@ internal static class Program
             if(library==null || busy || view.CoreWebView2.Source!=page) return;
             busy=true;
             try {
-                if(json.Length>2048) throw new InvalidDataException("Message trop long.");
+                if(json.Length>65536) throw new InvalidDataException("Message trop long.");
                 using var msg=JsonDocument.Parse(json);
                 var data=msg.RootElement;
                 switch(data.GetProperty("cmd").GetString())
                 {
-                    case "state": Send("state",library.State()); break;
+                    case "state": Send("personal",library.PersonalState()); Send("state",library.State()); break;
+                    case "folder" or "resource" or "associate":
+                        var command=data.GetProperty("cmd").GetString()!;
+                        var saved=library.WritePersonal(command,data);
+                        Send("personal",library.PersonalState());
+                        Send("saved",new {kind=command=="folder"?"f":"r",id=saved});
+                        break;
                     case "choose":
                         preview=null; file=null;
                         var picker=new OpenFileDialog {Title="Importer des favoris Netscape",Filter="Favoris HTML|*.html;*.htm"};
@@ -65,6 +71,7 @@ internal static class Program
                             var changed=library.Import(preview,name,string.IsNullOrEmpty(profile)?null:profile,consent);
                             preview=null; file=null;
                             Send("state",library.State());
+                            Send("personal",library.PersonalState());
                             Send("done",new {name,changed});
                         }
                         break;
@@ -75,19 +82,27 @@ internal static class Program
         window.Loaded += async (_,_) => {
             try {
                 Directory.CreateDirectory(root);
-                library=new Library(Path.Combine(root,"bibliotheque.sqlite"));
+                library=new Library(Path.Combine(root,"bibliotheque.sqlite"),personal:true);
                 var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
                 await view.EnsureCoreWebView2Async(env);
                 var core=view.CoreWebView2;
                 core.Settings.AreHostObjectsAllowed=false;
-                core.SetVirtualHostNameToFolderMapping("atelier-003.invalid",Path.Combine(AppContext.BaseDirectory,"surface"),CoreWebView2HostResourceAccessKind.Deny);
                 core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=page;
                 core.FrameNavigationStarting+=(_,e)=>e.Cancel=true;
                 core.NewWindowRequested+=(_,e)=>e.Handled=true;
                 core.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
                 core.WebMessageReceived+=(_,e)=>{if(e.Source==page) {var json=e.WebMessageAsJson; window.Dispatcher.InvokeAsync(()=>Message(json));}};
-                var script=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"));
-                await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==="+JsonSerializer.Serialize(page)+")document.addEventListener('DOMContentLoaded',()=>{"+script+"\n});");
+                var surface=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"surface","chrime-v4.html"));
+                const string startup="$('size').oninput();render();";
+                if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
+                var adapters=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"));
+                surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
+                var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
+                core.AddWebResourceRequestedFilter(page,CoreWebView2WebResourceContext.Document);
+                core.WebResourceRequested+=(_,e)=>{
+                    if(e.Request.Uri==page)e.Response=env.CreateWebResourceResponse(new MemoryStream(bytes,false),200,"OK","Content-Type: text/html; charset=utf-8");
+                };
                 core.Navigate(page);
             } catch(Exception ex) {MessageBox.Show(window,ex.Message,"Ouverture de Chrime");window.Close();}
         };

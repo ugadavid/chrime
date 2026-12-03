@@ -3,15 +3,15 @@ using System.IO;
 
 namespace Chrime;
 
-internal sealed class Library : IDisposable
+internal sealed partial class Library : IDisposable
 {
     readonly SqliteConnection db;
-    public Library(string path)
+    public Library(string path,bool personal=false)
     {
         db = new(new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString());
         db.Open();
         var version = (long)Scalar("PRAGMA user_version")!;
-        if (version == 1) return;
+        if (version == (personal?2:1)) return;
         if (version != 0 || (long)Scalar("SELECT count(*) FROM sqlite_master")! != 0)
             throw new InvalidDataException("Format de bibliothèque inconnu. Ouverture interrompue.");
         using var tx = db.BeginTransaction();
@@ -23,6 +23,7 @@ internal sealed class Library : IDisposable
             CREATE TABLE preference(id INTEGER PRIMARY KEY CHECK(id=1),l INTEGER,r INTEGER,dark INTEGER,size INTEGER);
             PRAGMA user_version=1;
             """,tx);
+        if(personal)Exec(PersonalSchema,tx);
         tx.Commit();
     }
     SqliteCommand Cmd(string sql, SqliteTransaction? tx, params object?[] values)

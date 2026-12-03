@@ -1,0 +1,45 @@
+{
+  "folders": [
+    {
+      "id": "1",
+      "parent": "root",
+      "name": "Atelier",
+      "icon": "🧰",
+      "color": "#d9a14b",
+      "note": "Documents fictifs",
+      "date": "2024-02-15"
+    },
+    {
+      "id": "2",
+      "parent": "1",
+      "name": "Notes",
+      "icon": "📁",
+      "color": "#2ba98d",
+      "note": "Sous-dossier fictif",
+      "date": "2024-03-01"
+    }
+  ],
+  "links": [
+    {
+      "id": "1",
+      "name": "Carnet partagé",
+      "note": "Une fiche, deux dossiers.",
+      "url": "https://example.org/carnet?x=1#note",
+      "tags": [
+        "Carnet",
+        "Essai"
+      ],
+      "profile": "",
+      "date": "2025-04-10",
+      "folders": [
+        "1",
+        "2"
+      ],
+      "icon": "↗"
+    }
+  ],
+  "sources": [],
+  "pins": [],
+  "recent": [],
+  "trash": []
+}
