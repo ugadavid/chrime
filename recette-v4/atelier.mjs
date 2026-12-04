@@ -99,7 +99,13 @@ try{
     await js("window.scrollTo(0,0)");
     await click('#scopes [data-scope=split]');await capture(app,'import-split');
     await click('#scopes [data-scope=sources]');
-    await click('[data-import-nav="s1n3"]');assert.ok(await js("$('heading').textContent.includes('Dossier vide')"));
+    // Reveal the containing branches before navigating to the empty folder.
+    const emptyFolder = '.chr-tree[data-context="source-side"] [data-import-nav="s1n3"]';
+    for (const id of ['root','s1','s1n1']) {
+        const fold = '.chr-tree[data-context="source-side"] [data-key="'+id+'"][aria-expanded="false"] .tree-fold';
+        if(await js('!!document.querySelector('+JSON.stringify(fold)+')')) await click(fold);
+    }
+    await click(emptyFolder);assert.ok(await js("$('heading').textContent.includes('Dossier vide')"));
     // Verify that even with an imported selection, V4 backs up only the original demo data.
     if(!classement){
     await app.call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:app.folder});

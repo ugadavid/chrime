@@ -47,3 +47,12 @@ Depuis le ZIP extrait, le pilote dense a redémarré sur la bibliothèque déjà
 Livraison sur CODEX_VM : `C:\Users\codex\Documents\Livraisons\Chrime-0.1.0-atelier.17-ZI\`. Le répertoire captures contient premier-lancement.png, racine-personnel.png, racine-source.png, niveau-courant-personnel.png, niveau-courant-source.png, arbre-personnel.png et arbre-source.png.
 
 ZIP Chrime-0.1.0-atelier.17-win-x64.zip. SHA-256 `82d7b9dddab6e4a366514beb610a9da519ebb35ad5150659e3a8cf9113462c31`. Extraction logicielle et comparaison individuelle : 443 fichiers sur 443. Le contrôle « Extraire tout » de ce nouveau ZIP revient à Dot.
+
+## Recette indépendante Dot — atelier.17
+
+Sur CODEX_VM, le ZIP final a été extrait avec **Extraire tout** dans l’Explorateur Windows 11 ; les 443 fichiers correspondent à l’archive, chemins et SHA-256 individuels compris, sans fichier manquant ni supplémentaire. SHA-256 du ZIP : `82d7b9dddab6e4a366514beb610a9da519ebb35ad5150659e3a8cf9113462c31`.
+
+L’exécutable de cette extraction a servi à la recette indépendante. Comparaison visuelle des captures de Chrime avec l’Explorateur réel : lignes compactes sans cartes ni guides verticaux, petits chevrons indépendants, icônes de type et retrait régulier. Sur 409 dossiers et 818 liens fictifs par contexte, les axes des icônes contrôlés sont 273, 289, 305 et 321 px CSS dans les deux arbres. Au lancement seule la racine est dépliée dans le volet latéral personnel ; entrer dans Parent révèle son chemin sans déplier ses branches voisines. Les captures montrent aussi le même rendu dans Mon univers et Sources Chrome malgré leurs ordres de données propres. Ont réussi depuis l’extraction Windows : `ranger.mjs --arbre`, `ranger.mjs --gestes` et `vues.mjs`.
+
+Le contrôle natif a fonctionné sur l’Explorateur (chevron, sélection et navigation), mais refuse la fenêtre Chrime qu’il rattache à l’identité de Fuoricampo. Dans Chrime, le clavier et le pointeur ont donc été pilotés par WebView2/CDP ; pas de qualification au pointeur Windows natif. Aucun changement de configuration pour contourner cette limite, aucune intervention sur Zenith Ice.
+Le pilote historique `atelier.mjs --classement` a été adapté pour déplier explicitement les ancêtres du « Dossier vide ». Relancé depuis la même extraction, il a validé le véritable dialogue Windows d’import, les rejets et annulations sans changement SQLite, le remplacement confirmé, le redémarrage et les contrôles de graphe existants. Cette adaptation ne modifie pas le binaire livré.
