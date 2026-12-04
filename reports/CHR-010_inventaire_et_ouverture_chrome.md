@@ -32,3 +32,7 @@ dotnet run --project tests/Recette.csproj -- --chrome
 $env:CHRIME_ATELIER_ESSAI = 'Chrime-Atelier-010'
 node recette-v4/atelier.mjs $exe --classement
 ~~~
+
+## Contrôle indépendant Dot
+
+Atelier.19 : SHA-256 vérifié au chemin de livraison, et 446 fichiers comparés individuellement (chemin et contenu) avec l’extraction effectuée par l’Explorateur Windows. Depuis cette extraction, ouverture-routes.mjs confirme les routes, les choix de profil, l’annulation sans lancement ni récent et le choix de la bonne cible de fiche. Capture du dialogue consultée. Le test SQLite --chrome confirme réimport et réassociation persistante. Le pilote atelier.mjs --classement passe de nouveau les rejets, annulations, réimports, le remplacement et le redémarrage. Ces contrôles ne sont pas une observation native des onglets d’atelier.19 ; les deux onglets réels observés à chaud restent ceux d’atelier.18. La qualification à froid demeure ouverte, sans contournement du refus de contrôle. Ce jalon n’est pas livré à David séparément et la réserve suit la recette consolidée.
