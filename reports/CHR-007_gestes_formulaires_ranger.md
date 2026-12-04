@@ -41,3 +41,18 @@ Dossier sur CODEX_VM : `C:\Users\codex\Documents\Livraisons\Chrime-0.1.0-atelier
 [Guide de recette](../demo-v4/GUIDE-007.md). Après extraction, lancer `.\Chrime.Atelier.exe --essai <GUID>`. Le GUID isole SQLite et WebView2 sous `%TEMP%\Chrime-Atelier-007`. Depuis le checkout, avec la variable CHRIME_ATELIER_ESSAI égale à Chrime-Atelier-007, le parcours spécifique est `node recette-v4/ranger.mjs <exécutable-extrait> --gestes`.
 
 Dot doit encore qualifier au pointeur Windows les huit KO, la facilité de viser le repère de dépôt, le sélecteur natif de couleur et le calendrier déployé dans les deux thèmes. Aucun résultat natif sur le nouveau paquet n’est revendiqué.
+
+
+## Complément de recette indépendante et candidat atelier.14
+
+Dot a vérifié l’empreinte d’atelier.13 et rejoué ses cinq parcours. Sur sa propre extraction, le contrôle natif attribue également la fenêtre à ICLab.AtelierAnonymisation et refuse le rattachement. Le projet déclare Chrime.Atelier comme nom d’assembly, WinExe et UseWPF. Program.cs crée une Window WPF avec un titre Chrime et un contrôle WebView2. Le projet ne déclare aucun AppUserModelID explicite. La famille de fenêtres WPF/WebView2 est un indice générique qu’un outil pourrait mal interpréter. Les sources Chrime ne révèlent ni la règle de classement du service ni l’origine du libellé ICLab. Diagnostic limité à la lecture de ce projet.
+
+Le premier clic sélectionne immédiatement le dossier. La reconstruction de la fiche et de la barre de sélection attend le délai de double-clic configuré sous Windows, lu par GetDoubleClickTime. Le second clic seul ne navigue pas. Le gestionnaire ouvre le dossier sur l’événement dblclick du même élément. Les commandes enchâssées sont exclues. Le pied de Ranger indique comment associer un lien et copier une branche.
+
+Le pilote ranger.mjs --gestes comporte désormais un dépôt d’une seule occurrence initialement désélectionnée vers C, une assertion SQLite exigeant exactement le couple dossier 3 / ressource 1, une comparaison des données importées puis une annulation. Il vérifie aussi qu’un clic sur le thème après sélection laisse le dossier courant intact.
+
+Construction Release win-x64 autonome réussie. Sur les fichiers extraits du ZIP final, Edge sans fenêtre, avec un profil neuf et un hôte de messages fictif, a exécuté les quatre vues. Pour chacune, la même cible DOM survit au premier clic, une commande de thème aux mêmes coordonnées laisse la racine active, deux événements click gardent la racine et dblclick ouvre le dossier. Le dépôt synthétique d’un lien seul émet une seule occurrence, la bonne destination et la commande copySource. Le pied de Ranger contient la mention de branche. Résultat CHRIME-OK. Cette vérification ne traverse pas SQLite. Le parcours complet depuis l’exécutable extrait, sa nouvelle assertion SQLite et les gestes Windows restent à rejouer par Dot, qui utilise le bureau interactif.
+
+ZIP : Chrime-0.1.0-atelier.14-win-x64.zip. SHA-256 : 5C94EB96BFECDEC73D93F7D381B62A86DC18E74FD2F3727EA15FC4AAF2C99390. Candidat non qualifié. La procédure d’isolement du guide atelier.13 reste valable, en choisissant un nouveau GUID.
+
+L’étude graphique distincte est disponible dans [le dossier des propositions](../maquettes/propositions-CHR-008/README-etude.md). Les six captures proviennent du rendu HTML de la V4 sur la même bibliothèque fictive.

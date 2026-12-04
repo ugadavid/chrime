@@ -87,6 +87,12 @@ try{
         await mouse('[data-source-fold="s1"]');assert.equal(await js("!!document.querySelector('[data-import-id=s1n1]')"),false);
         await mouse('[data-source-fold="s1"]');await mouse('#selectAll');await wait("$('selectAll').textContent==='Tout désélectionner'");await mouse('#selectAll');
         assert.ok(await js("['viewSelect','sort','profileFilter','notes'].every(id=>$(id).disabled)"));
+        assert.equal(await js("document.querySelectorAll('.split [data-import-id].selected').length"),0);
+        await dragItem('[data-import-id="s1n2"] .grow','.split [data-drop="3"]');
+        assert.deepEqual(sql('select folder,resource from association'),[[3,1]]);
+        assert.deepEqual(snapshot(),imported);
+        await menu('undo');await wait('db.links.every(r=>!r.folders.includes("3"))');
+        assert.deepEqual(sql('select * from association'),[]);
         await dragItem('[data-import-id="s1n1"]','.split [data-drop="1"]');
         assert.deepEqual(sql('select name from folder where id>3 order by id'),[['Atelier'],['Dossier vide'],['Notes']]);
         assert.deepEqual(sql('select resource from association order by resource'),[[1],[2]]);assert.deepEqual(snapshot(),imported);
@@ -95,6 +101,9 @@ try{
         for(const view of ['tiles','tree','list','graph']){
             await mouse('#tree [data-nav=root]');await chooseValue('#viewSelect',view);
             const item=view==='graph'?'[data-node="f:1"] rect':'#content [data-item="f:1"] strong';
+            await mouse(item);await mouse('#theme');
+            assert.equal(await js('loc'),'root');
+            await mouse('#theme');
             await mouse(item);await app.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',windowsVirtualKeyCode:13});await app.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',windowsVirtualKeyCode:13});await wait("loc==='1'");
             if(view==='graph')assert.equal(await js("document.querySelectorAll('[data-node=\"f:1\"]').length"),1);
             await mouse('#tree [data-nav=root]');

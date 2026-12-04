@@ -9,6 +9,9 @@ using Microsoft.Web.WebView2.Wpf;
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -110,7 +113,7 @@ internal static class Program
                     .Replace("let lookup=id=>nodes.find(n=>n.id===id)","let lookup=id=>scope==='mine'&&id==='f:'+loc?nodes[0]:nodes.find(n=>n.id===id)");
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
-                var adapters=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
+                var adapters=$"const systemDoubleClickTime={GetDoubleClickTime()};\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
                     File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"));
                 surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);

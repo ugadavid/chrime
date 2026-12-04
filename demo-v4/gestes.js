@@ -18,7 +18,7 @@ edit=function(kind,id){
     }
     $('ei').after(palette);
 };
-let splitSide='source',previousFolder=null;
+let splitSide='source', selectionTimer;
 const keyOf=e=>e?.dataset.item||e?.dataset.node;
 function stop(e){e.preventDefault();e.stopImmediatePropagation();}
 function contextKeys(){
@@ -28,11 +28,14 @@ function contextKeys(){
 }
 const gesturesRender=render;
 render=function(){
+    clearTimeout(selectionTimer);
     gesturesRender();
     const split=scope==='split';
     for(const id of ['viewSelect','sort','profileFilter','notes'])$(id).disabled=split;
     if(split){
         for(const e of $('content').querySelectorAll('[data-item]'))if(!e.dataset.importId)e.classList.toggle('selected',sel.has(e.dataset.item));
+        const hint=$('content').querySelector('.split section:nth-child(2) p.small');
+        if(hint)hint.textContent='Dépose un lien pour l’associer, ou une branche source pour la copier avec son contenu.';
         $('subtitle').textContent='Source : copier · Personnel : déplacer · Bord : réordonner.';
     }
     if(scope==='mine'&&F(loc)){
@@ -44,12 +47,6 @@ render=function(){
 };
 window.addEventListener('click',e=>{
     const b=e.target.closest('button'),item=e.target.closest('[data-node],[data-item]');
-    const prior=previousFolder,now=performance.now();
-    // The selection toolbar can move the target between the two mouse releases.
-    if(prior && scope==='mine' && prior.loc===loc && !e.ctrlKey && !e.shiftKey &&
-       now-prior.time<=500 && Math.abs(e.clientX-prior.x)<=4 && Math.abs(e.clientY-prior.y)<=4){
-        stop(e);previousFolder=null;navigate('mine',prior.key.slice(2));return;
-    }
     if(b?.id==='selectAll'){
         stop(e);const {source,keys}=contextKeys(),chosen=source?real.selection:sel;
         const next=new Set(keys.every(k=>chosen.has(k))?[]:keys);
@@ -64,11 +61,31 @@ window.addEventListener('click',e=>{
         return;
     }
     const key=keyOf(item);
-    if(scope!=='mine'||!item?.closest('#content')||!key?.startsWith('f:')||!F(key.slice(2))||e.target.closest('button,input')||e.ctrlKey||e.shiftKey){previousFolder=null;return;}
-    // Selection rebuilds the DOM, so Windows may dispatch the next click to a new node.
-    previousFolder={key,loc,x:e.clientX,y:e.clientY,time:now};
+    if(scope!=='mine'||!item?.closest('#content')||!key?.startsWith('f:')||!F(key.slice(2))||
+       e.target.closest('button,input,select,a')||e.ctrlKey||e.shiftKey||e.metaKey)return;
+    // Keep the original hit target until Windows has classified the pointer gesture.
+    stop(e);
+    clearTimeout(selectionTimer);
+    real.selection.clear();real.focus=null;
+    sel=new Set([key]);focus=key;anchor=key;
+    for(const node of $('content').querySelectorAll('[data-item],[data-node]')){
+        const selected=keyOf(node)===key;
+        node.classList.toggle('selected',selected);
+        const checkbox=node.querySelector('[data-check]');
+        if(checkbox)checkbox.checked=selected;
+    }
+    selectionTimer=setTimeout(render,systemDoubleClickTime);
 },true);
-window.addEventListener('dblclick',e=>{if(scope==='split'&&e.target.closest('.split'))stop(e);},true);
+window.addEventListener('dblclick',e=>{
+    if(scope==='split'&&e.target.closest('.split')){stop(e);return;}
+    const item=e.target.closest('#content [data-node],#content [data-item]');
+    const key=keyOf(item);
+    if(scope!=='mine'||!key?.startsWith('f:'))return;
+    stop(e);
+    if(key===focus&&!e.target.closest('button,input,select,a')&&!e.ctrlKey&&!e.shiftKey){
+        clearTimeout(selectionTimer);navigate('mine',key.slice(2));
+    }
+},true);
 window.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&scope==='mine'&&!$('dialog').open&&!e.target.closest('input,textarea,button,select')&&focus?.startsWith('f:')&&F(focus.slice(2))){
         stop(e);navigate('mine',focus.slice(2));
