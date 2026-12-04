@@ -24,3 +24,11 @@ Atelier.15 a été produit avec zipfile de Python 3.13.17, compression Deflate m
 Livraison sur CODEX_VM : `C:\Users\codex\Documents\Livraisons\Chrime-0.1.0-atelier.15-ZI\`. Le dossier contient le ZIP, SHA256.txt, l’inventaire complet ARBRE-SHA256.txt, le guide et les captures. Les captures à la taille de référence se trouvent dans captures/1500x1000. Le jeu de données et le parcours sont reproductibles dans le pilote vues.mjs.
 
 **Chrime-0.1.0-atelier.15-win-x64.zip** — SHA-256 `59c4b254624210877d4d09bb82e15f0675c376f4f3c44f2d8c6dff437a3fbd84`.
+
+## Recette indépendante Dot sur CODEX_VM
+
+Le ZIP de livraison, sans réempaquetage, a été sélectionné dans l’Explorateur Windows puis entièrement extrait par « Extraire tout » dans un dossier neuf. Les 442 fichiers obtenus correspondent aux 442 entrées, sans fichier supplémentaire, absent ou modifié d’après la comparaison SHA-256 fichier par fichier. Le ZIP et le commit de livraison ont également été vérifiés.
+
+Les trois parcours `vues.mjs`, `ranger.mjs --gestes` et `atelier.mjs --classement` ont été rejoués avec succès depuis l’exécutable issu de cette extraction, dans des bibliothèques fictives isolées. Les captures Arbre, Liste et Graphe ont été contrôlées dans le cadre visuel V4. Dans le Graphe, le passage du mode branche au mode étendu ajoute seulement le dossier externe associé, sans ses enfants ni nouvelle parenté. Les titres très longs peuvent être tronqués dans le cadre du graphe ; ils restent accessibles dans son titre SVG et dans la fiche. Le diagramme reste limité à la portée locale annoncée.
+
+La fenêtre du même exécutable s’est ouverte lors d’un lancement indépendant. L’outil de contrôle a cependant refusé de se rattacher à cette fenêtre, qu’il attribue à tort à `ICLab.AtelierAnonymisation`, y compris après réénumération. L’Explorateur a pu être piloté normalement. Le glisser-déposer au pointeur Windows, le double-clic physique et les sélecteurs natifs ouverts ne sont donc pas qualifiés. Les résultats du tableau et de CHR-007 restent ceux des pilotes sur l’application, pas une recette manuelle complète. Aucun changement de configuration, d’architecture ou de données personnelles ; aucune intervention sur Zenith Ice.
