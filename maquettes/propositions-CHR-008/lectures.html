@@ -1,0 +1,22 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Chrime — propositions de lecture</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f1e9;color:#243345;font:17px/1.45 "Segoe UI",sans-serif;margin:2rem auto;max-width:1100px;padding:0 1rem}section{border:1px solid #deded5;border-radius:12px;background:#fffdf8;margin:1rem 0;padding:1.5rem}h1,h2{margin:.2em 0 .6em}details{margin:.4rem 0 .4rem 1.2rem;border-left:2px solid #9dc9be;padding-left:1rem}summary{cursor:pointer}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.65rem;border-bottom:1px solid #deded5}.graph{overflow-x:auto}svg{width:100%;min-width:800px}path{fill:none;stroke:#47766e;stroke-width:2}.alias{stroke-dasharray:6 5}rect{fill:#fffdf8;stroke-width:2}text{font:15px "Segoe UI",sans-serif;fill:#243345}.meta{font-size:14px;color:#65717d}
+</style><h1>Trois lectures du même classement</h1><p>Propositions de travail sur données fictives. SecondOne contient SousSecond et Archives. La fiche Paramétrouilles appartient aux deux sous-dossiers.</p>
+<section><h2>Arbre</h2><div id="tree"></div></section><section><h2>Liste</h2><table><thead><tr><th>Ressource</th><th>Dossiers</th><th>Tags</th></tr></thead><tbody id="rows"></tbody></table></section><section><h2>Graphe</h2><p class="meta">De gauche à droite : dossier courant, sous-dossiers et ressources. Le trait discontinu indique la deuxième association de la même fiche.</p><div class="graph"><svg viewBox="0 0 1050 330" role="img" aria-label="Deux sous-dossiers et trois ressources, dont une partagée" id="graph"></svg></div></section>
+<script>
+const folders=['SousSecond','Archives'], links=[
+ {name:'LienDeTest',folders:[0],tag:'Essai'},
+ {name:'Paramétrouilles',folders:[0,1],tag:'Réglages'},
+ {name:'GitHub | Plugins — Chapitre sur les configurations longues',folders:[0],tag:'Documentation'}];
+function element(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function branch(name,parent){const d=element('details','',parent);d.open=true;element('summary','📁 '+name,d);return d}
+const root=branch('SecondOne',document.querySelector('#tree'));
+folders.forEach((name,i)=>{const d=branch(name,root);links.filter(r=>r.folders.includes(i)).forEach(r=>element('p','↗ '+r.name,d))});
+for(const r of links){const tr=element('tr','',document.querySelector('#rows'));[r.name,r.folders.map(i=>folders[i]).join(' · '),r.tag].forEach(t=>element('td',t,tr))}
+const svg=document.querySelector('#graph');
+function shape(tag,attrs,parent=svg){const e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent.append(e);return e}
+const positions=[[20,158,160],[256,90,190],[256,244,190],[590,30,430],[590,152,430],[590,263,430]];
+function edge(a,b,extra=false){const [x,y,w]=positions[a],[u,v]=positions[b];shape('path',{d:'M'+(x+w)+' '+y+' C'+(x+w+65)+' '+y+' '+(u-65)+' '+v+' '+u+' '+v,class:extra?'alias':''})}
+edge(0,1);edge(0,2);links.forEach((r,i)=>r.folders.forEach((f,j)=>edge(1+f,3+i,j>0)));
+['SecondOne',...folders,...links.map(r=>r.name)].forEach((name,i)=>{const [x,y,w]=positions[i],g=shape('g',{});shape('title',{},g).textContent=name;shape('rect',{x,y:y-27,width:w,height:54,rx:11,stroke:i<3?'#d9a14b':'#79b3cf'},g);const t=shape('text',{x:x+12,y:y+(i===5?-4:5)},g);t.textContent=(i<3?'📁 ':'↗ ')+(i===5?'GitHub | Plugins — Chapitre sur les':name);if(i===5)shape('tspan',{x:x+12,dy:19},t).textContent='configurations longues'});
+</script></html>
