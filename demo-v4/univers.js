@@ -20,6 +20,7 @@ graph=function(){
     separateNodes(fragment);
     return fragment.innerHTML;
 };
+let pendingSources=new Set(),pendingResources=new Set();
 let chromeSources=new Map(),chromeResources=new Map();
 function applyPersonal(state){
     const model=emptyUniverse();
@@ -33,6 +34,8 @@ function applyPersonal(state){
     }
     model.links=state.links.map(r=>({...r,id:String(r.id),folders:folders.get(r.id)||[],tags:JSON.parse(r.tags),profile:'',icon:'↗'}));
     model.recent=state.recent.map(x=>({...x,id:String(x.id)}));
+    pendingSources=new Set(state.sourceProfiles.filter(x=>x.confirmed===0).map(x=>x.source));
+    pendingResources=new Set(state.resourceProfiles.filter(x=>x.confirmed===0).map(x=>x.resource));
     chromeSources=new Map(state.sourceProfiles.map(x=>[x.source,x.id]));
     chromeResources=new Map(state.resourceProfiles.map(x=>[x.resource,x.id]));
     model.pins=state.pins.map(p=>p.kind+':'+p.id);

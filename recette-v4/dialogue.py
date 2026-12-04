@@ -42,7 +42,7 @@ def wait(find):
 
 dlg = wait(lambda: next((h for h in windows() if owned(h) and info(h,u.GetWindowTextW)==title and info(h,u.GetClassNameW)=="#32770"), None))
 if fixture:
-    value = c.create_unicode_buffer(str(Path(fixture[0]).resolve(strict=True)))
+    value = c.create_unicode_buffer(str(Path(fixture[0]).resolve(strict=not title.startswith('Sauvegarder la bibliothèque'))))
     def filename():
         for h in windows(dlg):
             if info(h,u.GetClassNameW)=="Edit" and u.IsWindowVisible(h):

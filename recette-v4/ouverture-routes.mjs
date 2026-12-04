@@ -73,5 +73,10 @@ try{
     await probe('menu contextuel',target+"sel=new Set(['r:1']);view='list';render();"+personalNode+".dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));document.querySelector('#menu [data-action=open]').click()",[[1,'Default']]);
     await probe('lot',target+"document.querySelector('#bulk [data-action=open]').click()",['Default','']);
     await probe('fiche dossier',target+"focus='f:1';render();document.querySelector('#detail [data-action=open]').click()",['Default','']);
+    await js("person.resourceProfiles=[{resource:1,id:'Default',confirmed:0}];person.sourceProfiles=[{source:1,id:'Default'},{source:2,id:'Default'}];profiles={Default:'Atelier (Default)'};msg('personal',person)");
+    await probe('préférence restaurée homonyme : aucun repli vers le profil unique',target+"document.querySelector('#detail [data-action=open]').click()",['']);
+    await js("$('dialog').close();person.resourceProfiles=[];person.sourceProfiles[0].confirmed=0;msg('personal',person)");
+    await probe('source restaurée avec même répertoire',target+"document.querySelector('#detail [data-action=open]').click()",['']);
+    await js("$('dialog').close();person.sourceProfiles[0].confirmed=1;msg('personal',person)");
     await probe('favori',target+"document.querySelector('[data-pin=\"r:1\"]').click()",[[1,'Default']]);
 }finally{app.ws.close();app.child.kill();}

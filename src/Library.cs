@@ -11,7 +11,7 @@ internal sealed partial class Library : IDisposable
         db = new(new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString());
         db.Open();
         var version = (long)Scalar("PRAGMA user_version")!;
-        if (version == (personal?5:1)) return;
+        if (version == (personal?6:1)) return;
         if (version != 0 || (long)Scalar("SELECT count(*) FROM sqlite_master")! != 0)
             throw new InvalidDataException("Format de bibliothèque inconnu. Ouverture interrompue.");
         using var tx = db.BeginTransaction();

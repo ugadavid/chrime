@@ -26,10 +26,10 @@ internal sealed partial class Library
         CREATE TABLE pin(kind TEXT NOT NULL,id INTEGER NOT NULL,PRIMARY KEY(kind,id));
         CREATE TABLE bin(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,at TEXT NOT NULL);
         CREATE TABLE hidden(kind TEXT NOT NULL,id INTEGER NOT NULL,entry INTEGER REFERENCES bin,PRIMARY KEY(kind,id));
-        CREATE TABLE source_chrome(source INTEGER PRIMARY KEY REFERENCES source,id TEXT NOT NULL);
-        CREATE TABLE resource_chrome(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL);
+        CREATE TABLE source_chrome(source INTEGER PRIMARY KEY REFERENCES source,id TEXT NOT NULL,confirmed INTEGER NOT NULL DEFAULT 1 CHECK(confirmed IN(0,1)));
+        CREATE TABLE resource_chrome(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL,confirmed INTEGER NOT NULL DEFAULT 1 CHECK(confirmed IN(0,1)));
         CREATE TABLE opened(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL,at TEXT NOT NULL);
-        PRAGMA user_version=5;
+        PRAGMA user_version=6;
         """;
 
     public object PersonalState() => new {
@@ -52,7 +52,7 @@ internal sealed partial class Library
 
     public void BindChrome(bool source,long key,string id)
     {
-        var sql=source ? "INSERT OR REPLACE INTO source_chrome VALUES($p0,$p1)" : "INSERT OR REPLACE INTO resource_chrome VALUES($p0,$p1)";
+        var sql=source ? "INSERT OR REPLACE INTO source_chrome(source,id) VALUES($p0,$p1)" : "INSERT OR REPLACE INTO resource_chrome(resource,id) VALUES($p0,$p1)";
         Exec(sql,null,key,id);
     }
 

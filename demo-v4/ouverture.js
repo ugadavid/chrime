@@ -1,3 +1,5 @@
+$('backup').onclick=()=>send('backup');
+$('restore').onclick=()=>send('restore');
 let whenProfiles;
 function profilesFor(callback){
     whenProfiles=callback;
@@ -6,6 +8,7 @@ function profilesFor(callback){
 chrome.webview.addEventListener('message',({data:{kind,value}})=>{
     if(kind==='profiles'){const callback=whenProfiles;whenProfiles=null;callback?.(value);}
     if(kind==='error')whenProfiles=null;
+    if(kind==='restored'){whenProfiles=null;navigate('mine','root');toast('Bibliothèque restaurée. Secours : '+value);}
     if(kind==='openResult')toast(value);
 });
 function chooseChrome(source,id){
@@ -18,7 +21,7 @@ function chooseChrome(source,id){
                 send('bindChrome',{source,id,profileId});
             });
         for(const [key,label] of Object.entries(profiles))$('chromeChoice').add(new Option(label,key));
-        $('chromeChoice').value=(source?chromeSources:chromeResources).get(id)||'';
+        $('chromeChoice').value=(source?pendingSources:pendingResources).has(id)?'':(source?chromeSources:chromeResources).get(id)||'';
     });
 }
 const beforeChromeRender=render;
@@ -37,7 +40,7 @@ render=function(){
     const button=document.createElement('button');
     button.className='panelbtn';
     const current=(source?chromeSources:chromeResources).get(id);
-    button.textContent=(source?'Associer le profil Chrome de la source':'Choisir le profil d’ouverture')+(current?' · '+current:'');
+    button.textContent=(source?'Associer le profil Chrome de la source':'Choisir le profil d’ouverture')+(current?' · '+current+((source?pendingSources:pendingResources).has(id)?' (à confirmer)':''):'');
     button.onclick=()=>chooseChrome(!!source,id);
     $('detail').append(button);
 };
@@ -82,13 +85,14 @@ function openInChrome(sourceKeys,personalKeys){
         const items=[...ids].map(id=>{
             const preferred=chromeResources.get(id);
             const relevant=sourceKeys && scope==='sources'?[...selectedOrigins.get(id)]:origins.filter(o=>o.resource===id).map(o=>o.sourceId);
-            const profileId=resolvedProfile(preferred,relevant,profiles);
-            return {id,profileId};
+            const pending=pendingResources.has(id)||(!preferred&&relevant.some(source=>pendingSources.has(source)));
+            const profileId=pending?'':resolvedProfile(preferred,relevant,profiles);
+            return {id,profileId,sourceIds:relevant};
         });
         const launch=()=>send('openChrome',{items});
         if(items.every(x=>x.profileId)&&items.length<10)return launch();
         modal('Ouvrir dans Chrome · '+items.length+' lien(s)',items.map(x=>'<p>'+E(names.get(x.id)||R(String(x.id))?.name||R(String(x.id))?.url)+' <select id="choice'+x.id+'"></select></p>').join(''),()=>{
-            for(const x of items)x.profileId=$('choice'+x.id).value;
+            for(const x of items){x.profileId=$('choice'+x.id).value;x.explicit=true;}
             if(items.some(x=>!x.profileId)){toast('Choisissez un profil pour chaque lien.');return false;}
             launch();
         });

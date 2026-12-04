@@ -17,9 +17,9 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-010");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-011");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-010",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-011",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var isolated=args.Length!=0;
@@ -27,6 +27,7 @@ internal static class Program
         var view = new WebView2();
         var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
+        FileStream? ownership=null;
         const string page="https://atelier-007.invalid/chrime-v4.html";
         Preview? preview=null;
         string? file=null;
@@ -42,6 +43,16 @@ internal static class Program
                 var data=msg.RootElement;
                 switch(data.GetProperty("cmd").GetString())
                 {
+                    case "backup":
+                        var saver=new SaveFileDialog{Title="Sauvegarder la bibliothèque — contient vos URL et votre classement",DefaultExt=".chrime",Filter="Bibliothèque Chrime|*.chrime",FileName="Bibliotheque.chrime"};
+                        if(saver.ShowDialog(window)==true){library.SaveBackup(saver.FileName);Send("openResult","Bibliothèque sauvegardée.");}
+                        break;
+                    case "restore":
+                        var loader=new OpenFileDialog{Title="Restaurer une bibliothèque",Filter="Bibliothèque Chrime|*.chrime"};
+                        if(loader.ShowDialog(window)!=true)break;
+                        var rescue=library.RestoreBackup(loader.FileName,()=>MessageBox.Show(window,"Remplacer toute la bibliothèque actuelle ? Une copie de secours sera conservée. Les profils Chrome seront à confirmer et l’annulation de session sera réinitialisée.","Confirmer la restauration",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)==MessageBoxResult.Yes);
+                        if(rescue!=null){preview=null;file=null;Send("state",library.State());Send("personal",library.PersonalState());Send("restored",rescue);}
+                        break;
                     case "profiles": Send("profiles",chrome.Read()); break;
                     case "bindChrome":
                         var binding=data.GetProperty("profileId").GetString()!;
@@ -50,6 +61,7 @@ internal static class Program
                         Send("personal",library.PersonalState());
                         break;
                     case "openChrome":
+                        foreach(var item in data.GetProperty("items").EnumerateArray()) library.CheckRestoredChoice(item);
                         var requests=data.GetProperty("items").EnumerateArray().Select(item=>(key:item.GetProperty("id").GetInt64(), profile:item.GetProperty("profileId").GetString()!)).DistinctBy(item=>item.key).ToList();
                         var profiles=chrome.Read();
                         var plan=requests.Select(item=>(item.key,item.profile,url:library.OpenUrl(item.key))).ToList();
@@ -118,6 +130,7 @@ internal static class Program
         window.Loaded += async (_,_) => {
             try {
                 Directory.CreateDirectory(root);
+                ownership=new FileStream(Path.Combine(root,"bibliotheque.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
                 library=new Library(Path.Combine(root,"bibliotheque.sqlite"),personal:true);
                 var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
                 await view.EnsureCoreWebView2Async(env);
@@ -151,7 +164,7 @@ internal static class Program
                 core.Navigate(page);
             } catch(Exception ex) {MessageBox.Show(window,ex.Message,"Ouverture de Chrime");window.Close();}
         };
-        window.Closed+=(_,_)=>{view.Dispose();library?.Dispose();};
+        window.Closed+=(_,_)=>{view.Dispose();library?.Dispose();ownership?.Dispose();};
         new Application().Run(window);
     }
 }
