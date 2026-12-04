@@ -43,3 +43,7 @@ node recette-v4/ouverture-routes.mjs $exe
 ~~~
 
 Le guide inclus dans le ZIP explique la recette manuelle sur deux GUID et la restauration du secours.
+
+## Contrôle indépendant Dot
+
+Atelier.20 : SHA-256 du paquet et égalité exacte des 446 chemins et contenus de l’extraction Explorer contrôlés. Depuis ces fichiers, le parcours de sauvegarde avec dialogues Windows automatisés, annulation, confirmation, redémarrage, recherche, récupération, nouvel import et restauration du secours a réussi ; les captures centrales avant/après sont identiques. La comparaison SQLite et les refus (fichier tronqué, version inconnue, références invalides, verrou) ont réussi avec un jeu neuf. Le choix reste vide avec un profil restauré homonyme, côté source et ressource. Pas de test au pointeur Windows, de disque physiquement plein ni de coupure, ni de livraison intermédiaire.
