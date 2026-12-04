@@ -33,7 +33,9 @@ try{
     await click('#tree [data-nav="1"]');
     for(const theme of ['clair','sombre']){
         if(theme==='sombre')await click('#theme');
-        await view('tree');assert.equal(await count('#content .chr-tree [data-item="r:2"]'),2);
+        await view('tree');
+        for(const k of ['2','3']){const selector='#content [data-key="f:'+k+'"]';if(await js('document.querySelector('+JSON.stringify(selector)+').ariaExpanded')==='false')await click(selector+' .tree-fold');}
+        assert.equal(await count('#content .chr-tree [data-item="r:2"]'),2);
         await click('#content [data-key="f:2"] .tree-fold');assert.equal(await count('#content [data-item="r:2"]'),1);
         await click('#content [data-key="f:2"] .tree-fold');await screenshot('arbre-'+theme);
         await view('list');assert.equal(await count('#content .list-record [data-item="r:2"]'),1);

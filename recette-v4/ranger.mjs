@@ -20,6 +20,15 @@ async function mouse(selector,button='left',modifiers=0){
     for(const type of ['mousePressed','mouseReleased'])await app.call('Input.dispatchMouseEvent',{type,...point,button,modifiers,clickCount:1});
     if(key)await app.call('Input.dispatchKeyEvent',{type:'keyUp',key});
 }
+async function expand(selector){
+    if(await js('document.querySelector('+JSON.stringify(selector)+')?.getAttribute("aria-expanded")==="false"'))
+        await mouse(selector+' .tree-fold');
+}
+async function capture(name){
+    await wait("$('toast').classList.contains('hidden')");
+    const png=await app.call('Page.captureScreenshot',{format:'png'});
+    await writeFile(path.join(app.folder,name+'.png'),Buffer.from(png.data,'base64'));
+}
 async function field(selector,value){
     await wait('!!document.querySelector('+JSON.stringify(selector)+')');
     await mouse(selector);await js(`document.querySelector(${JSON.stringify(selector)}).select()`);
@@ -82,19 +91,35 @@ try{
     if(process.argv.includes('--arbre')){
         await nativeImport('arbre-dense.html',true);
         await mouse('#scopes [data-scope=split]');
+        await expand('.split [data-import-id="s1"]');
         await dragItem('.split [data-import-id="s1n1"] .tree-label','.split [data-drop="1"]');
         await wait('db.folders.length===412');
         assert.deepEqual(sql('select count(*) from association'),[[818]]);
+        await closeApp();app=await open('premiere-ouverture');await wait('db.folders.length===412');
+        assert.equal(await js("document.querySelectorAll('#tree .tree-line').length"),4);
+        await capture('premier-lancement');
         const ids=sql("select id from folder where name='Parent'");
         const samples={};
         for(const source of [false,true]){
             const name=source?'source':'personnel';
             await mouse('#scopes [data-scope='+(source?'sources':'mine')+']');
             await chooseValue('#viewSelect','tree');
+            const firstSide=source?'#tree [data-import-nav="s1"]':'#tree [data-nav="1"]';
+            assert.equal(await js("document.querySelectorAll('#tree [aria-level=\"3\"]').length"),0);
+            await capture('racine-'+name);
+            // Navigate from the central tree. The lateral ancestor must be revealed automatically.
+            const top=source?'#content [data-import-id="s1"]':'#content [data-item="f:1"]';
+            await expand(top);
+            const parent=source?'#content [data-import-id="s1n1"]':'#content [data-item="f:'+ids[0][0]+'"]';
+            await mouse(parent+' .tree-label');
+            for(const type of ['keyDown','keyUp'])await app.call('Input.dispatchKeyEvent',{type,key:'Enter',windowsVirtualKeyCode:13});
+            assert.equal(await js('document.querySelector('+JSON.stringify(firstSide)+').getAttribute("aria-expanded")'),'true');
             const side=source?'#tree [data-import-nav="s1n1"]':'#tree [data-nav="'+ids[0][0]+'"]';
             const t=performance.now();await mouse(side);
-            await wait("document.querySelectorAll('#content .tree-line').length===1226");
+            await wait("document.querySelectorAll('#content .tree-line').length===26");
             const navigation=Math.round(performance.now()-t);
+            await capture('niveau-courant-'+name);
+            for(const level of [1,2,3])await expand('#content .tree-line[data-folder="1"][aria-level="'+level+'"]');
             const metrics=await js(`(()=>{
                 const rows=[...document.querySelectorAll('#content .tree-line')], coords={};
                 for(const row of rows){
@@ -124,6 +149,16 @@ try{
             await wait("$('toast').classList.contains('hidden')");await pause(600);
             const png=await app.call('Page.captureScreenshot',{format:'png'});
             await writeFile(path.join(app.folder,'arbre-'+name+'.png'),Buffer.from(png.data,'base64'));
+            // A descendant selected in this branch must not remain an invisible action target.
+            const childKey=await js("document.querySelector("+JSON.stringify(target)+").nextElementSibling.dataset.key");
+            await mouse('#content [data-key="'+childKey+'"] .tree-label');
+            await mouse(target+' .tree-fold');
+            assert.equal(await js('document.activeElement.dataset.key'),key);
+            assert.equal(await js('document.querySelector('+JSON.stringify(target)+').getAttribute("aria-selected")'),'true');
+            assert.equal(await js("document.querySelectorAll('#content [aria-selected=true]').length"),1);
+            assert.equal(await js("document.querySelectorAll('#content .tree-line').length"),26);
+            await mouse('#theme');await mouse('#theme');
+            assert.equal(await js("document.querySelectorAll('#content .tree-line').length"),26);
             samples[name]={navigation,foldAndExpand:times,axes};
         }
         console.log('OK 409 dossiers et 818 liens par contexte',JSON.stringify(samples),app.folder);
@@ -133,10 +168,12 @@ try{
         const imported=snapshot();
         await mouse('#scopes [data-scope=split]');
         await mouse('[data-import-id="s1"]');assert.equal(await js('scope'),'split');
+        await expand('.split [data-import-id="s1"]');
         await mouse('[data-import-id="s1"] .tree-fold');assert.equal(await js("!!document.querySelector('[data-import-id=s1n1]')"),false);
         await mouse('[data-import-id="s1"] .tree-fold');await mouse('#selectAll');await wait("$('selectAll').textContent==='Tout désélectionner'");await mouse('#selectAll');
         assert.ok(await js("['viewSelect','sort','profileFilter','notes'].every(id=>$(id).disabled)"));
         assert.equal(await js("document.querySelectorAll('.split [data-import-id].selected').length"),0);
+        await expand('.split [data-import-id="s1n1"]');
         await dragItem('[data-import-id="s1n2"] .grow','.split [data-drop="3"]');
         assert.deepEqual(sql('select folder,resource from association'),[[3,1]]);
         assert.deepEqual(snapshot(),imported);
@@ -168,6 +205,7 @@ try{
         assert.deepEqual(sql('select name,icon,color from folder where id=4'),[['Branche renommée','🧰','#448899']]);
         await mouse('#scopes [data-scope=split]');
         const right=id=>'.split section:nth-child(2) [data-nav="'+id+'"]';
+        await expand(right(1));
         await mouse(right(2));await dragItem(right(2),right(3),0,.9);
         assert.deepEqual(sql('select id from folder where parent is null order by position'),[[1],[3],[2]]);
         await dragItem(right(4),right(2));assert.deepEqual(sql('select parent from folder where id=4'),[[2]]);
@@ -190,6 +228,7 @@ try{
     const sourceSnapshot=()=>['source','occurrence','provenance'].map(table=>sql('select * from '+table+' order by rowid'));
 
     await mouse('#scopes [data-scope=split]');
+    await expand('.split [data-import-id="s1"]');
     const row=i=>'[data-import-id="s1n'+i+'"] .grow';
     const dst=i=>'.split section:nth-child(2) [data-drop="'+i+'"]';
     await mouse(row(1));assert.equal(await js("document.querySelectorAll('[data-import-id].selected').length"),1);await mouse(row(1));await mouse(row(3),'left',8);assert.equal(await js("document.querySelectorAll('[data-import-id].selected').length"),3);
@@ -248,7 +287,7 @@ try{
     await mouse('#scopes [data-scope=mine]');
     await dragItem('#tree [data-nav="2"]','#tree [data-nav="1"]');
     assert.deepEqual(sql('select parent from folder where id=2'),[[1]]);
-    if(!await js("document.querySelector('#tree [data-nav=\"2\"]')!==null"))await mouse('#tree [data-toggle="1"]');
+    if(!await js("document.querySelector('#tree [data-nav=\"2\"]')!==null"))await expand('#tree [data-nav="1"]');
     await dragItem('#tree [data-nav="1"]','#tree [data-nav="2"]');
     assert.deepEqual(sql('select parent from folder where id=1'),[[null]]);
     await dragItem('#tree [data-nav="3"]','#tree [data-nav="1"]',1);assert.deepEqual(sql('select id from folder where parent is null order by position'),[[3],[1]]);

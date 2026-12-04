@@ -35,3 +35,15 @@ Voir [le guide](../demo-v4/GUIDE-009.md). Depuis le checkout, définir `$env:CHR
 Répertoire CODEX_VM : `C:\Users\codex\Documents\Livraisons\Chrime-0.1.0-atelier.16-ZI\`. Dans captures, arbre-personnel.png et arbre-source.png montrent le jeu dense ; ranger-clair.png et ranger-sombre.png montrent les deux panneaux. ARBRE-SHA256.txt contient l’inventaire.
 
 ZIP Chrime-0.1.0-atelier.16-win-x64.zip, SHA-256 `0d542d8eeb75a308c463e9e4808a4cd4eac4c3d606616b14e050eba17e4c44ec`. Le générateur CHR-008 a vérifié le Deflate, les noms relatifs, les CRC et les empreintes des **443 fichiers extraits**. Le contrôle indépendant « Extraire tout » de cette archive revient à Dot.
+
+## Correctif atelier.17 — premier affichage et chemin courant
+
+Dot a validé l’extraction Explorateur d’atelier.16 (443/443), puis refusé son ouverture intégrale des branches. Atelier.17 ouvre initialement la racine synthétique. Le premier affichage de Mon univers sur la bibliothèque dense contient quatre lignes latérales : la racine, A, B et C. La racine des sources montre le profil Palette replié. Ouvrir Parent depuis le centre par Entrée révèle son ancêtre dans le volet latéral. B et C restent visibles. Au centre, Parent affiche ses 24 sous-dossiers et deux liens directs, soit 26 lignes pour 1 226 descendants.
+
+Chaque arbre conserve ses ouvertures explicites en mémoire pendant la session. Le chemin latéral se recalcule lors d’un changement de dossier. Un repli explicite reste effectif aux rendus suivants. Si le repli masque une occurrence sélectionnée qui n’est plus visible ailleurs dans cet arbre, sa sélection revient à la branche repliée. Le focus clavier revient sur cette ligne.
+
+Depuis le ZIP extrait, le pilote dense a redémarré sur la bibliothèque déjà remplie de 409 dossiers et 818 ressources par contexte, puis capturé le premier écran avant tout clic. Il a ouvert trois niveaux au moyen de leurs chevrons, vérifié les axes d’icônes (273, 289, 305, 321 px), la plage Maj+Bas, la stabilité au clic et le repli sur un descendant sélectionné. Après repli, le dossier portait le focus et la seule sélection. Deux changements de thème ont conservé les 26 lignes. Les parcours --gestes, classement par lot et vues.mjs ont aussi réussi sur cette extraction. Les interactions sont des événements CDP sur le véritable exécutable.
+
+Livraison sur CODEX_VM : `C:\Users\codex\Documents\Livraisons\Chrime-0.1.0-atelier.17-ZI\`. Le répertoire captures contient premier-lancement.png, racine-personnel.png, racine-source.png, niveau-courant-personnel.png, niveau-courant-source.png, arbre-personnel.png et arbre-source.png.
+
+ZIP Chrime-0.1.0-atelier.17-win-x64.zip. SHA-256 `82d7b9dddab6e4a366514beb610a9da519ebb35ad5150659e3a8cf9113462c31`. Extraction logicielle et comparaison individuelle : 443 fichiers sur 443. Le contrôle « Extraire tout » de ce nouveau ZIP revient à Dot.

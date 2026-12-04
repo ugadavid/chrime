@@ -12,6 +12,7 @@ treeStyle.textContent=`
 `;
 document.head.append(treeStyle);
 const treeStates=new Map();
+const sidePaths=new Map();
 let treeIndex=null, treeFocus=null;
 const treeAnchors=new Map();
 function personalIndex(){
@@ -30,9 +31,24 @@ function personalIndex(){
     treeIndex={data:db,groups};return groups;
 }
 function commonTree(source,surface,root){
-    const panel=surface==='side',context=(source?'source-':'mine-')+surface;
-    if(!treeStates.has(context))treeStates.set(context,new Set());
-    const closed=treeStates.get(context);
+    const panel=surface==='side',context=(source?'source-':'mine-')+surface+(panel&&scope==='split'?'-ranger':'');
+    if(!treeStates.has(context))treeStates.set(context,new Set(['root']));
+    const opened=treeStates.get(context);
+    let required=new Set();
+    if(panel && scope===(source?'sources':'mine')){
+        const current=source?real.at:loc;
+        let path=sidePaths.get(context);
+        if(path?.current!==current){
+            required=new Set(['root']);
+            let id=current;
+            while(id && id!=='root'){
+                id=source?real.nodes.get(id)?.parent:F(id)?.parent;
+                if(id && id!=='root')required.add(source?id:'f:'+id);
+            }
+            path={current,required};sidePaths.set(context,path);
+        }
+        required=path.required;
+    }
     const groups=source?null:personalIndex();
     const get=id=>(source?children(id):groups.get(id)||[]).filter(n=>!panel||n.folder);
     const html=[];
@@ -42,7 +58,7 @@ function commonTree(source,surface,root){
         for(const n of nodes){
             const key=source?n.id:(n.folder?'f:':'r:')+n.id;
             const expandable=n.folder&&get(n.id).length>0;
-            const open=expandable&&!closed.has(key);
+            const open=expandable&&(opened.has(key)||required.has(key));
             const selected=source?real.selection.has(key):sel.has(key);
             const current=panel&&(source?real.at:loc)===n.id;
             const attrs=source?'data-import-id="'+E(key)+'"': 'data-item="'+E(key)+'"'+(n.folder?' data-drop="'+E(n.id)+'"':'');
@@ -54,7 +70,7 @@ function commonTree(source,surface,root){
         }
     }
     if(panel && root==='root'){
-        const isOpen=!closed.has('root');
+        const isOpen=opened.has('root')||required.has('root');
         html.push('<div class="tree-line" role="treeitem" aria-level="1" aria-expanded="'+isOpen+'" style="--level:0" tabindex="0" data-key="root" data-folder="1" data-parent="" '+(source?'data-import-nav':'data-nav')+'="root"><button class="tree-fold" tabindex="-1" aria-label="Déplier ou replier la racine">'+(isOpen?'▾':'▸')+'</button><span class="tree-icon">📁</span><span class="tree-label">'+(source?'Toutes les sources':'Mon univers')+'</span></div>');
         if(isOpen)visit(root,1);
     }else visit(root,0);
@@ -99,8 +115,25 @@ function restoreTreeFocus(){
 }
 function flipTree(line){
     const {context,key}=treeInfo(line);
-    const closed=treeStates.get(context);
-    closed.has(key)?closed.delete(key):closed.add(key);
+    const opened=treeStates.get(context);
+    if(line.getAttribute('aria-expanded')==='true'){
+        opened.delete(key);sidePaths.get(context)?.required.delete(key);
+        const {host,source}=treeInfo(line),chosen=source?real.selection:sel;
+        const hidden=new Set();
+        let next=line.nextElementSibling;
+        while(next && Number(next.ariaLevel)>Number(line.ariaLevel)){
+            hidden.add(next);next=next.nextElementSibling;
+        }
+        const visible=new Set([...host.children].filter(row=>!hidden.has(row)).map(row=>row.dataset.key));
+        let lost=false;
+        for(const row of hidden)if(!visible.has(row.dataset.key)&&chosen.delete(row.dataset.key))lost=true;
+        if(lost){
+            if(key!=='root')chosen.add(key);
+            if(source){real.focus=real.anchor=key==='root'?null:key;}
+            else{focus=anchor=key==='root'?null:key;}
+            treeAnchors.set(context,{key,parent:line.dataset.parent});
+        }
+    }else opened.add(key);
     treeFocus={context,key,parent:line.dataset.parent};
     render();restoreTreeFocus();
 }
