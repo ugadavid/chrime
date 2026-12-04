@@ -29,7 +29,11 @@ internal sealed partial class Library
         CREATE TABLE source_chrome(source INTEGER PRIMARY KEY REFERENCES source,id TEXT NOT NULL,confirmed INTEGER NOT NULL DEFAULT 1 CHECK(confirmed IN(0,1)));
         CREATE TABLE resource_chrome(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL,confirmed INTEGER NOT NULL DEFAULT 1 CHECK(confirmed IN(0,1)));
         CREATE TABLE opened(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL,at TEXT NOT NULL);
-        PRAGMA user_version=6;
+        CREATE TABLE icon_image(hash TEXT PRIMARY KEY NOT NULL,pixels BLOB NOT NULL CHECK(length(pixels)=2304));
+        CREATE TABLE manual_icon(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,hash TEXT NOT NULL REFERENCES icon_image);
+        CREATE TABLE source_icon(source INTEGER NOT NULL REFERENCES source,resource INTEGER NOT NULL REFERENCES resource,hash TEXT NOT NULL REFERENCES icon_image,PRIMARY KEY(source,resource));
+        CREATE INDEX source_icon_resource ON source_icon(resource,source);
+        PRAGMA user_version=7;
         """;
 
     public object PersonalState() => new {
@@ -41,7 +45,8 @@ internal sealed partial class Library
         trash=Rows("SELECT * FROM bin ORDER BY id"),
         folders=Rows("SELECT * FROM folder WHERE id NOT IN (SELECT id FROM hidden WHERE kind='f') ORDER BY position,id"),
         links=Rows("""
-            SELECT r.id,r.url,coalesce(p.name,(SELECT v.title FROM provenance v WHERE v.resource=r.id
+            SELECT r.id,r.url,(SELECT hash FROM manual_icon WHERE resource=r.id) AS manualIcon,
+                coalesce((SELECT hash FROM manual_icon WHERE resource=r.id),(SELECT hash FROM source_icon WHERE resource=r.id ORDER BY source LIMIT 1)) AS siteIcon,coalesce(p.name,(SELECT v.title FROM provenance v WHERE v.resource=r.id
                 ORDER BY v.lastSeen DESC,v.source LIMIT 1),r.url) AS name,
                 coalesce(p.note,'') AS note,coalesce(p.tags,'[]') AS tags,p.date,p.created,p.modified
             FROM resource r LEFT JOIN personal p ON p.resource=r.id WHERE r.id NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY r.id

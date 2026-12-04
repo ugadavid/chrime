@@ -32,6 +32,7 @@ function applyPersonal(state){
         folders.get(a.resource).push(String(a.folder));
         places.set(a.folder+':'+a.resource,a.position);
     }
+    visibleIconKeys=new Map(state.links.filter(r=>/^[0-9A-F]{64}$/.test(r.siteIcon)).map(r=>[String(r.id),r.siteIcon]));
     model.links=state.links.map(r=>({...r,id:String(r.id),folders:folders.get(r.id)||[],tags:JSON.parse(r.tags),profile:'',icon:'↗'}));
     model.recent=state.recent.map(x=>({...x,id:String(x.id)}));
     pendingSources=new Set(state.sourceProfiles.filter(x=>x.confirmed===0).map(x=>x.source));
@@ -93,7 +94,7 @@ edit=function(kind,id){
     const folder=kind==='f';
     if(!folder){
         $('ep').value='';$('ep').disabled=true;
-        document.querySelector('label[for=ep]').textContent='Profil d’ouverture (non branché)';
+        document.querySelector('label[for=ep]').textContent='Profil d’ouverture (choix dans la fiche)';
     }
     submit=()=>{
         const common={id:id?Number(id):null,name:$('en').value,note:$('note').value};

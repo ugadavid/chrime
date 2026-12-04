@@ -17,9 +17,9 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-011");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-012");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-011",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-012",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var isolated=args.Length!=0;
@@ -43,6 +43,21 @@ internal static class Program
                 var data=msg.RootElement;
                 switch(data.GetProperty("cmd").GetString())
                 {
+                    case "manualIcon":
+                        var iconResource=data.GetProperty("id").GetInt64();
+                        byte[]? pixels=null;
+                        if(!data.GetProperty("remove").GetBoolean()){
+                            var chooser=new OpenFileDialog{Title="Choisir une icône PNG locale",Filter="Petite image PNG|*.png"};
+                            if(chooser.ShowDialog(window)!=true)break;
+                            if(new Uri(chooser.FileName).IsUnc || new DriveInfo(Path.GetPathRoot(chooser.FileName)!).DriveType==DriveType.Network)throw new InvalidDataException("Choisissez un fichier local.");
+                            using var input=File.OpenRead(chooser.FileName);
+                            if(input.Length>SiteIcon.MaxBytes)throw new InvalidDataException("PNG de 64 Kio maximum.");
+                            var encoded=new byte[(int)input.Length];input.ReadExactly(encoded);
+                            pixels=SiteIcon.Pixels(encoded)??throw new InvalidDataException("PNG invalide ou dimensions supérieures à 128 × 128.");
+                        }
+                        library.Record(()=>library.ManualIcon(iconResource,pixels));
+                        Send("personal",library.PersonalState());
+                        break;
                     case "backup":
                         var saver=new SaveFileDialog{Title="Sauvegarder la bibliothèque — contient vos URL et votre classement",DefaultExt=".chrime",Filter="Bibliothèque Chrime|*.chrime",FileName="Bibliotheque.chrime"};
                         if(saver.ShowDialog(window)==true){library.SaveBackup(saver.FileName);Send("openResult","Bibliothèque sauvegardée.");}
@@ -154,12 +169,19 @@ internal static class Program
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=$"const systemDoubleClickTime={GetDoubleClickTime()};\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
-                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ouverture.js"));
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ouverture.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"favicons.js"));
                 surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
+                const string iconBase="https://atelier-007.invalid/icons/";
+                core.AddWebResourceRequestedFilter(iconBase+"*",CoreWebView2WebResourceContext.All);
                 core.AddWebResourceRequestedFilter(page,CoreWebView2WebResourceContext.Document);
                 core.WebResourceRequested+=(_,e)=>{
-                    if(e.Request.Uri==page)e.Response=env.CreateWebResourceResponse(new MemoryStream(bytes,false),200,"OK","Content-Type: text/html; charset=utf-8");
+                    if(e.Request.Uri.StartsWith(iconBase,StringComparison.Ordinal)){
+                        var key=e.Request.Uri[iconBase.Length..];
+                        var png=key.Length==64 && key.All(Uri.IsHexDigit)?library.IconPng(key):null;
+                        e.Response=env.CreateWebResourceResponse(new MemoryStream(png??[],false),png==null?404:200,png==null?"Absent":"OK","Content-Type: image/png");
+                    }
+                    else if(e.Request.Uri==page)e.Response=env.CreateWebResourceResponse(new MemoryStream(bytes,false),200,"OK","Content-Type: text/html; charset=utf-8");
                 };
                 core.Navigate(page);
             } catch(Exception ex) {MessageBox.Show(window,ex.Message,"Ouverture de Chrime");window.Close();}

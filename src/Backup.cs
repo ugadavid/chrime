@@ -8,7 +8,7 @@ namespace Chrime;
 
 internal sealed partial class Library
 {
-    static readonly byte[] BackupHeader = Encoding.ASCII.GetBytes("CHRIME-LIBRARY/1\n");
+    static readonly byte[] BackupHeader = Encoding.ASCII.GetBytes("CHRIME-LIBRARY/2\n");
     static string Scratch(string directory) => Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
     static void RequireBackup(bool condition,string message)
     {
@@ -72,7 +72,7 @@ internal sealed partial class Library
             }
             RequireBackup(Schema(stage,schema)==Schema(template.db,schema),"Schéma de bibliothèque incorrect.");
             object? Read(string sql){command.CommandText=sql;return command.ExecuteScalar();}
-            RequireBackup(Equals(Read("PRAGMA user_version"),6L),"Version de bibliothèque inconnue.");
+            RequireBackup(Equals(Read("PRAGMA user_version"),7L),"Version de bibliothèque inconnue.");
             RequireBackup(Equals(Read("PRAGMA integrity_check"),"ok") && Read("PRAGMA foreign_key_check")==null,"Intégrité ou référence incorrecte.");
             RequireBackup(Read("""
                 WITH RECURSIVE f(id) AS (SELECT id FROM folder WHERE parent IS NULL UNION SELECT d.id FROM folder d JOIN f ON d.parent=f.id),
@@ -94,6 +94,10 @@ internal sealed partial class Library
                     var valid=nullable?$"typeof({field}) IN ('{type}','null')":$"typeof({field})='{type}'";
                     RequireBackup(Read($"SELECT 1 FROM {name} WHERE NOT ({valid}) LIMIT 1")==null,$"Valeur incorrecte dans {name}.{field}.");
                 }
+            }
+            command.CommandText="SELECT hash,pixels FROM icon_image";
+            using(var images=command.ExecuteReader()){
+                while(images.Read())RequireBackup(images.GetString(0)==Convert.ToHexString(SHA256.HashData((byte[])images[1])),"Empreinte de favicon incorrecte.");
             }
             command.CommandText="SELECT url FROM resource";
             using(var urls=command.ExecuteReader()){

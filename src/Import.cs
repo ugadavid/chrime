@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 
 namespace Chrime;
 
-internal record Entry(int Id, int? Parent, string Title, string? Url, long? Added, long? Modified);
+internal record Entry(int Id, int? Parent, string Title, string? Url, long? Added, long? Modified, [property:System.Text.Json.Serialization.JsonIgnore] byte[]? Icon=null);
 internal record Preview(string Hash, List<Entry> Entries, List<string> Warnings)
 {
     internal static Preview Read(string file)
@@ -76,6 +76,14 @@ internal record Preview(string Hash, List<Entry> Entries, List<string> Warnings)
         if (roots != 1 || depth != 0 || entry != null || waitingForEntry) Invalid();
     }
 
+    readonly Dictionary<string,byte[]?> icons=new(StringComparer.Ordinal);
+    byte[]? Icon(string? value){
+        if(value==null || value.Length>87410)return null;
+        if(icons.TryGetValue(value,out var existing))return existing;
+        if(icons.Count>=1024)return null;
+        return icons[value]=SiteIcon.Embedded(value);
+    }
+
     private void Scan(IElement list, int? parent, int level)
     {
         if (level > 64) throw new InvalidDataException("Profondeur supérieure à 64 dossiers.");
@@ -104,7 +112,7 @@ internal record Preview(string Hash, List<Entry> Entries, List<string> Warnings)
                     if (Entries.Count >= 20000) throw new InvalidDataException("Plus de 20 000 éléments.");
                     var id = Entries.Count + 1;
                     if (element.LocalName == "h3") { folder = id; href = null; }
-                    Entries.Add(new(id, parent, title, href, Date("add_date"), Date("last_modified")));
+                    Entries.Add(new(id, parent, title, href, Date("add_date"), Date("last_modified"),href==null?null:Icon(element.GetAttribute("icon"))));
                     break;
                 case "dt":
                 case "p":

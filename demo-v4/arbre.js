@@ -65,7 +65,7 @@ function commonTree(source,surface,root){
             const nav=panel||surface==='ranger'?n.folder?' '+(source?'data-import-nav':'data-nav')+'="'+E(n.id)+'"':'':'';
             html.push('<div class="tree-line '+(selected?'selected ':'')+(current?'current':'')+'" role="treeitem" aria-level="'+(level+1)+'" aria-selected="'+selected+'" '+(expandable?'aria-expanded="'+open+'"':'')+' style="--level:'+level+'" tabindex="'+(!html.length?'0':'-1')+'" data-key="'+E(key)+'" data-folder="'+(n.folder?'1':'0')+'" data-parent="'+E(parent)+'" '+attrs+nav+' draggable="true" title="'+E(n.name)+'">'+
                 (expandable?'<button class="tree-fold" tabindex="-1" aria-label="'+(open?'Replier':'Déplier')+' '+E(n.name)+'">'+(open?'▾':'▸')+'</button>':'<span class="tree-space"></span>')+
-                '<span class="tree-icon" aria-hidden="true">'+(n.folder?'📁':'↗')+'</span><span class="tree-label grow">'+E(n.name)+'</span></div>');
+                '<span class="tree-icon" aria-hidden="true">'+(n.folder?'📁':siteGlyph(source?n.resource:n.id,'↗'))+'</span><span class="tree-label grow">'+E(n.name)+'</span></div>');
             if(open)visit(n.id,level+1);
         }
     }

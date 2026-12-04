@@ -6,12 +6,14 @@ namespace Chrime;
 internal sealed partial class Library : IDisposable
 {
     readonly SqliteConnection db;
+    readonly bool withIcons;
     public Library(string path,bool personal=false)
     {
+        withIcons=personal;
         db = new(new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true }.ToString());
         db.Open();
         var version = (long)Scalar("PRAGMA user_version")!;
-        if (version == (personal?6:1)) return;
+        if (version == (personal?7:1)) return;
         if (version != 0 || (long)Scalar("SELECT count(*) FROM sqlite_master")! != 0)
             throw new InvalidDataException("Format de bibliothèque inconnu. Ouverture interrompue.");
         using var tx = db.BeginTransaction();
@@ -78,6 +80,7 @@ internal sealed partial class Library : IDisposable
             ON CONFLICT(name) DO UPDATE SET profile=excluded.profile, hash=excluded.hash, imported=excluded.imported
             """,tx,name,profile,data.Hash,now);
         var source=Scalar("SELECT id FROM source WHERE name=$p0",tx,name);
+        if(withIcons)Exec("DELETE FROM source_icon WHERE source=$p0",tx,source);
         Exec("DELETE FROM occurrence WHERE source=$p0",tx,source);
         var folders=new Dictionary<int,string>();
         foreach(var e in data.Entries)
@@ -89,6 +92,7 @@ internal sealed partial class Library : IDisposable
             {
                 Exec("INSERT INTO resource(url) VALUES($p0) ON CONFLICT(url) DO NOTHING",tx,e.Url);
                 resource=Scalar("SELECT id FROM resource WHERE url=$p0",tx,e.Url);
+                if(withIcons && e.Icon!=null)Exec("INSERT OR IGNORE INTO source_icon VALUES($p0,$p1,$p2)",tx,source,resource,StoreIcon(e.Icon,tx));
                 Exec("INSERT OR REPLACE INTO provenance VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7)",tx,source,resource,profile,e.Title,path,e.Added,e.Modified,now);
             }
             Exec("INSERT INTO occurrence VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6)",tx,source,e.Id,e.Parent,e.Title,resource,e.Added,e.Modified);

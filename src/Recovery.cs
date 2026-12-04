@@ -7,7 +7,7 @@ namespace Chrime;
 internal sealed partial class Library
 {
     // History contains personal rows only. Imported resources keep their permanent identity.
-    static readonly string[] Tables=["folder","personal","association","pin","bin","hidden"];
+    static readonly string[] Tables=["folder","personal","association","pin","bin","hidden","manual_icon"];
     sealed record Snapshot(Dictionary<string,List<Dictionary<string,object?>>> Rows,Dictionary<long,string> Urls);
     sealed record Step(Snapshot Before,Snapshot After);
     readonly Stack<Step> back=new(), forward=new();

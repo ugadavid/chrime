@@ -155,7 +155,7 @@ render=function(){
 function occurrenceDetail(){
     const n=real.nodes.get(real.focus);
     if(n){
-        $('detail').innerHTML='<h2>'+n.icon+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout :</strong> '+displayDate(n.added)+'</p><p><strong>Modification :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo data-chrome-detail data-chrome-open>↗ Ouvrir</button>');
+        $('detail').innerHTML='<h2>'+(n.folder?n.icon:siteGlyph(n.resource,n.icon))+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout :</strong> '+displayDate(n.added)+'</p><p><strong>Modification :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo data-chrome-detail data-chrome-open>↗ Ouvrir</button>');
     }
 }
 function openFolder(id){

@@ -22,6 +22,7 @@ class Recette
     static int Main(string[] args)
     {
         Directory.CreateDirectory(Root);
+        if(args is ["--favicons"]){FaviconTests.Run(Root);return 0;}
         if(args is ["--backup"]){BackupTests.Run(Root);return 0;}
         if(args is ["--chrome"]){
             var file=Path.Combine(Root,"chrome.sqlite");

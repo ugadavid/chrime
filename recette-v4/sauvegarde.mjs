@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 const [exe,fixture]=process.argv.slice(2);
 const origin=randomUUID(),destination=randomUUID();
-const folder=id=>path.join(tmpdir(),'Chrime-Atelier-011',id);
+const folder=id=>path.join(tmpdir(),'Chrime-Atelier-012',id);
 await mkdir(folder(origin),{recursive:true});
 await copyFile(fixture,path.join(folder(origin),'bibliotheque.sqlite'));
 const backup=path.join(root,'bibliotheque.chrime');
