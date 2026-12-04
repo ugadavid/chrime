@@ -14,7 +14,7 @@ def verify_names(entries):
         assert not PureWindowsPath(name).drive and not name.startswith('/')
         assert '\\' not in name and ':' not in name
         assert all(part not in ('', '.', '..') and part == part.rstrip(' .') for part in name.split('/'))
-    assert 'Chrime.Atelier.exe' in entries
+    assert ('Chrime.Atelier.exe' in entries) != ('Chrime-Setup.exe' in entries)
 
 verify_names(names)
 with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, allowZip64=False) as z:

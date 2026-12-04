@@ -17,7 +17,7 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-012");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
             root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-012",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }

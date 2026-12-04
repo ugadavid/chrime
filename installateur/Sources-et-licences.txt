@@ -1,0 +1,9 @@
+Chrime — Sources et licences (consultation hors ligne)
+Usage privé. Code, maquette HTML, SVG et graphisme Chrime : https://github.com/ugadavid/chrime . Le propriétaire réserve la décision de licence du code maison.
+Les textes des fournisseurs sont dans le sous-dossier notices du programme.
+.NET Runtime et Windows Desktop/WPF 10.0.15 : https://github.com/dotnet/runtime et https://github.com/dotnet/wpf ; dotnet-LICENSE, WindowsDesktop-LICENSE et dotnet-THIRD-PARTY-NOTICES.
+AngleSharp 1.11.0 : https://github.com/AngleSharp/AngleSharp ; AngleSharp-LICENSE.
+Microsoft.Data.Sqlite et Core 10.0.15 : https://github.com/dotnet/efcore ; Microsoft.Data.Sqlite-LICENSE.
+SQLitePCLRaw 2.1.13 (core, bundle, provider, lib.e_sqlite3) : https://github.com/ericsink/SQLitePCL.raw ; SQLitePCLRaw-Apache-2.0. SQLite natif : https://sqlite.org/src/ ; domaine public selon https://sqlite.org/copyright.html.
+SDK WebView2 et chargeur 1.0.4370.26 : https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26 ; WebView2-LICENSE et WebView2-NOTICE. Le runtime Evergreen est fourni séparément par Microsoft.
+Installateur Inno Setup : https://github.com/jrsoftware/issrc ; Inno-LICENSE. Les fichiers des fournisseurs conservent leurs conditions respectives.
