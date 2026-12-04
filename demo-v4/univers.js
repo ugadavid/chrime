@@ -131,6 +131,9 @@ action=function(command){
 };
 moveBatch=function(keys,d,origin,copy){
     const source=origin.scope==='sources';
+    if(source)return write('arrange',{operation:'copySource',dest:Number(d)||null,items:keys.map(key=>{
+        const n=real.nodes.get(key);return {source:n.source.id,hash:n.source.hash,occurrence:Number(key.split('n')[1])||0};
+    })});
     if(origin.scope==='split')copy=origin.copy;
     return arrange(copy?'attach':'move',keys,source,{from:Number(origin.loc)||null,dest:Number(d)||null});
 };

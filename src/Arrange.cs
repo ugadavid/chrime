@@ -16,6 +16,35 @@ internal sealed partial class Library
         using var tx=db.BeginTransaction();
         void Require(bool ok,string message){if(!ok)throw new InvalidDataException(message);}
         if(dest!=null)Require(Scalar("SELECT id FROM folder WHERE id=$p0",tx,dest)!=null,"Destination introuvable.");
+        if(operation=="copySource"){
+            if(dest==null || Scalar("SELECT 1 FROM hidden WHERE kind='f' AND id=$p0",tx,dest)!=null)throw new InvalidDataException("Dossier de destination requis.");
+            var now=DateTimeOffset.UtcNow.ToString("O");
+            long Folder(long parent,string title){
+                Exec("INSERT INTO folder(parent,name,icon,color,note,created,modified) VALUES($p0,$p1,'📁','#d4a36a','',$p2,$p2)",tx,parent,title,now);
+                return (long)Scalar("SELECT last_insert_rowid()",tx)!;
+            }
+            foreach(var sourceGroup in items.GroupBy(i=>i.GetProperty("source").GetInt64())){
+                var source=sourceGroup.Key;
+                var hash=Scalar("SELECT hash FROM source WHERE id=$p0",tx,source) as string;
+                Require(hash!=null && sourceGroup.All(i=>i.GetProperty("hash").GetString()==hash),"Source modifiée.");
+                var selected=sourceGroup.Select(i=>i.GetProperty("occurrence").GetInt64()).ToHashSet();
+                var copied=new Dictionary<long,long>();
+                if(selected.Remove(0))copied[0]=Folder(dest.Value,(string)Scalar("SELECT name FROM source WHERE id=$p0",tx,source)!);
+                var entries=new List<(long id,long parent,string title,long? resource)>();
+                using(var cmd=Cmd("SELECT id,coalesce(parent,0),title,resource FROM occurrence WHERE source=$p0 ORDER BY id",tx,source))
+                using(var reader=cmd.ExecuteReader())while(reader.Read())entries.Add((reader.GetInt64(0),reader.GetInt64(1),reader.GetString(2),reader.IsDBNull(3)?null:reader.GetInt64(3)));
+                foreach(var e in entries){
+                    var direct=selected.Remove(e.id);
+                    if(!copied.TryGetValue(e.parent,out var parent)){if(!direct)continue;parent=dest.Value;}
+                    if(e.resource is long resource){
+                        Require(Scalar("SELECT 1 FROM hidden WHERE kind='r' AND id=$p0",tx,resource)==null,"Une ressource est en corbeille.");
+                        Exec("INSERT INTO association SELECT $p0,$p1,coalesce(max(position)+1,0) FROM association WHERE folder=$p0 ON CONFLICT(folder,resource) DO NOTHING",tx,parent,resource);
+                    }else copied[e.id]=Folder(parent,e.title);
+                }
+                Require(selected.Count==0,"Occurrence introuvable.");
+            }
+            tx.Commit();return;
+        }
         var keys=new List<(string kind,long id)>();
         foreach(var item in items){
             var kind=item.GetProperty("kind").GetString();
@@ -30,7 +59,7 @@ internal sealed partial class Library
             keys.Add((kind!,id));
         }
         keys=keys.Distinct().ToList();
-        if(operation=="before"){
+        if(operation is "before" or "after"){
             long target=Number("target")??throw new InvalidDataException("Frère requis.");
             var kind=keys[0].kind;
             Require(keys.All(k=>k.kind==kind),"Choisissez des frères de même type.");
@@ -41,7 +70,7 @@ internal sealed partial class Library
             Require(order.Contains(target)&&moving.All(order.Contains)&&!moving.Contains(target),"Choisissez un frère distinct du même dossier.");
             var group=order.Where(moving.Contains).ToList();
             order.RemoveAll(moving.Contains);
-            order.InsertRange(order.IndexOf(target),group);
+            order.InsertRange(order.IndexOf(target)+(operation=="after"?1:0),group);
             if(kind=="r")Exec("UPDATE association SET position=position+(SELECT max(position)+1 FROM association WHERE folder=$p0) WHERE folder=$p0",tx,from);
             for(int i=0;i<order.Count;i++){
                 if(kind=="f")Exec("UPDATE folder SET position=$p0 WHERE id=$p1",tx,i,order[i]);

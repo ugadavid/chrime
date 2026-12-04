@@ -55,9 +55,9 @@ async function closeApp(){
     const r=spawnSync('pwsh',['-NoProfile','-Command',`(Get-Process -Id ${app.child.pid}).CloseMainWindow()`],{encoding:'utf8'});
     assert.equal(r.status,0);await until(()=>app.child.exitCode!==null);
 }
-async function dragItem(start,end,modifiers=0){
-    const point=async s=>js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-    const a=await point(start),b=await point(end);
+async function dragItem(start,end,modifiers=0,height=.5){
+    const point=async (s,fraction=.5)=>js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*${fraction}}})()`);
+    const a=await point(start),b=await point(end,height);
     await app.call('Input.setInterceptDrags',{enabled:true});
     await app.call('Input.dispatchMouseEvent',{type:'mouseMoved',...a});
     await app.call('Input.dispatchMouseEvent',{type:'mousePressed',...a,button:'left',buttons:1,clickCount:1,modifiers});
@@ -78,6 +78,56 @@ async function dragItem(start,end,modifiers=0){
 try{
     app=await open('ranger');await wait("$('status').textContent.includes('Bibliothèque locale')");
     for(const name of ['A','B','C'])await folder({name,parent:'root',icon:'📁',color:'#448877',note:'',date:''});
+    if(process.argv.includes('--gestes')){
+        await nativeImport('atelier-003.html',true);
+        const snapshot=()=>['source','occurrence','provenance','resource'].map(t=>sql('select * from '+t+' order by rowid'));
+        const imported=snapshot();
+        await mouse('#scopes [data-scope=split]');
+        await mouse('[data-import-id="s1"]');assert.equal(await js('scope'),'split');
+        await mouse('[data-source-fold="s1"]');assert.equal(await js("!!document.querySelector('[data-import-id=s1n1]')"),false);
+        await mouse('[data-source-fold="s1"]');await mouse('#selectAll');await wait("$('selectAll').textContent==='Tout désélectionner'");await mouse('#selectAll');
+        assert.ok(await js("['viewSelect','sort','profileFilter','notes'].every(id=>$(id).disabled)"));
+        await dragItem('[data-import-id="s1n1"]','.split [data-drop="1"]');
+        assert.deepEqual(sql('select name from folder where id>3 order by id'),[['Atelier'],['Dossier vide'],['Notes']]);
+        assert.deepEqual(sql('select resource from association order by resource'),[[1],[2]]);assert.deepEqual(snapshot(),imported);
+        await menu('undo');await wait('db.folders.length===3');assert.deepEqual(sql('select * from association'),[]);await menu('redo');await wait('db.folders.length===6');
+        await closeApp();app=await open('reprise');await wait('db.folders.length===6');assert.deepEqual(snapshot(),imported);
+        for(const view of ['tiles','tree','list','graph']){
+            await mouse('#tree [data-nav=root]');await chooseValue('#viewSelect',view);
+            const item=view==='graph'?'[data-node="f:1"] rect':'#content [data-item="f:1"] strong';
+            await mouse(item);await app.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',windowsVirtualKeyCode:13});await app.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',windowsVirtualKeyCode:13});await wait("loc==='1'");
+            if(view==='graph')assert.equal(await js("document.querySelectorAll('[data-node=\"f:1\"]').length"),1);
+            await mouse('#tree [data-nav=root]');
+            const point=await js(`(()=>{const r=document.querySelector(${JSON.stringify(item)}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+            for(const clickCount of [1,2])for(const type of ['mousePressed','mouseReleased'])await app.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount});
+            await wait("loc==='1'");
+        }
+        await chooseValue('#viewSelect','list');
+        await mouse('#content [data-item="f:4"] strong','right');
+        await wait("!!document.querySelector('#menu [data-create=r]')");await mouse('#menu [data-create=r]');await wait("$('dialog').open && !!$('eu')");await mouse('#cancel');await mouse('#tree [data-nav="1"]');
+        await mouse('#content [data-item="f:4"] strong','right');await mouse('#menu [data-edit]');
+        await field('#en','Branche renommée');await mouse('.icon-palette [title="Atelier"]');await chooseValue('#ec','#448899');await accept();
+        assert.deepEqual(sql('select name,icon,color from folder where id=4'),[['Branche renommée','🧰','#448899']]);
+        await mouse('#scopes [data-scope=split]');
+        const right=id=>'.split section:nth-child(2) [data-nav="'+id+'"]';
+        await mouse(right(2));await dragItem(right(2),right(3),0,.9);
+        assert.deepEqual(sql('select id from folder where parent is null order by position'),[[1],[3],[2]]);
+        await dragItem(right(4),right(2));assert.deepEqual(sql('select parent from folder where id=4'),[[2]]);
+        assert.deepEqual(sql('select count(*) from folder where parent=4'),[[2]]);
+        await mouse('#tree [data-nav="3"]');
+        for(const theme of ['clair','sombre']){
+            if(theme==='sombre')await mouse('#theme');
+            await mouse('#content .empty','right');await wait("!$('menu').classList.contains('hidden') && $('menu').children.length===2 && !!document.querySelector('#menu [data-create=f]')");
+            await mouse('#menu [data-create=f]');await wait("$('dialog').open && !!$('fd')");
+            assert.equal(await js("$('ep').value"),'3');
+            const png=await app.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+            await writeFile(path.join(app.folder,'formulaire-'+theme+'.png'),Buffer.from(png.data,'base64'));
+            if(theme==='clair')await mouse('#cancel');
+            else {await field('#en','Date test');await chooseValue('#fd','2026-12-04');await accept();}
+        }
+        assert.deepEqual(sql("select parent,date from folder where name='Date test'"),[[3,'2026-12-04']]);
+        console.log('OK copie de branche, undo/redo, relance, sélection, navigation et palette',dir);
+    }else{
     await nativeImport('ranger.html',true);
     const sourceSnapshot=()=>['source','occurrence','provenance'].map(table=>sql('select * from '+table+' order by rowid'));
 
@@ -151,4 +201,5 @@ try{
     assert.deepEqual(personal(),before);assert.deepEqual(associations(),links);
     await closeApp();app=await open('relance');await wait('db.folders.length===3');assert.deepEqual(associations(),links);
     console.log('OK lot, gestes, réimport et relance',dir);
+    }
 }finally{for(const c of children)if(c.exitCode===null)c.kill();}

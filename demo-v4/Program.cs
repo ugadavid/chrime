@@ -14,15 +14,15 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-006");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-007");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-006",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-007",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var view = new WebView2();
         var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
-        const string page="https://atelier-006.invalid/chrime-v4.html";
+        const string page="https://atelier-007.invalid/chrime-v4.html";
         Preview? preview=null;
         string? file=null;
         bool busy=false;
@@ -103,10 +103,15 @@ internal static class Program
                 core.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
                 core.WebMessageReceived+=(_,e)=>{if(e.Source==page) {var json=e.WebMessageAsJson; window.Dispatcher.InvokeAsync(()=>Message(json));}};
                 var surface=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"surface","chrime-v4.html"));
+                // The current folder already occupies the central SVG node.
+                surface=surface.Replace("filter(x=>x!=='root').map(F)","filter(x=>x!=='root'&&x!==loc).map(F)")
+                    .Replace("if(scope==='mine'&&loc!=='root'&&!fs.some(f=>f.id===loc)&&F(loc))fs.unshift(F(loc));","")
+                    .Replace("if(!rs.length&&!fs.length)return","if(!rs.length&&!fs.length&&!(scope==='mine'&&F(loc)))return")
+                    .Replace("let lookup=id=>nodes.find(n=>n.id===id)","let lookup=id=>scope==='mine'&&id==='f:'+loc?nodes[0]:nodes.find(n=>n.id===id)");
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
-                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"));
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"));
                 surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
                 core.AddWebResourceRequestedFilter(page,CoreWebView2WebResourceContext.Document);
