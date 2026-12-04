@@ -26,11 +26,17 @@ internal sealed partial class Library
         CREATE TABLE pin(kind TEXT NOT NULL,id INTEGER NOT NULL,PRIMARY KEY(kind,id));
         CREATE TABLE bin(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,at TEXT NOT NULL);
         CREATE TABLE hidden(kind TEXT NOT NULL,id INTEGER NOT NULL,entry INTEGER REFERENCES bin,PRIMARY KEY(kind,id));
-        PRAGMA user_version=4;
+        CREATE TABLE source_chrome(source INTEGER PRIMARY KEY REFERENCES source,id TEXT NOT NULL);
+        CREATE TABLE resource_chrome(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL);
+        CREATE TABLE opened(resource INTEGER PRIMARY KEY REFERENCES resource ON DELETE CASCADE,id TEXT NOT NULL,at TEXT NOT NULL);
+        PRAGMA user_version=5;
         """;
 
     public object PersonalState() => new {
         canUndo=back.Count>0,canRedo=forward.Count>0,
+        recent=Rows("SELECT resource AS id,at FROM opened ORDER BY at DESC"),
+        sourceProfiles=Rows("SELECT * FROM source_chrome"),
+        resourceProfiles=Rows("SELECT * FROM resource_chrome"),
         pins=Rows("SELECT p.* FROM pin p WHERE NOT EXISTS(SELECT 1 FROM hidden h WHERE h.kind=p.kind AND h.id=p.id) ORDER BY p.rowid"),
         trash=Rows("SELECT * FROM bin ORDER BY id"),
         folders=Rows("SELECT * FROM folder WHERE id NOT IN (SELECT id FROM hidden WHERE kind='f') ORDER BY position,id"),
@@ -41,8 +47,19 @@ internal sealed partial class Library
             FROM resource r LEFT JOIN personal p ON p.resource=r.id WHERE r.id NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY r.id
             """),
         associations=Rows("SELECT * FROM association WHERE folder NOT IN (SELECT id FROM hidden WHERE kind='f') AND resource NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY folder,position"),
-        origins=Rows("SELECT p.resource,s.name AS source,p.profile,p.path,p.added,p.modified,p.lastSeen FROM provenance p JOIN source s ON s.id=p.source ORDER BY p.resource,p.source")
+        origins=Rows("SELECT p.resource,p.source AS sourceId,s.name AS source,p.profile,p.path,p.added,p.modified,p.lastSeen FROM provenance p JOIN source s ON s.id=p.source ORDER BY p.resource,p.source")
     };
+
+    public void BindChrome(bool source,long key,string id)
+    {
+        var sql=source ? "INSERT OR REPLACE INTO source_chrome VALUES($p0,$p1)" : "INSERT OR REPLACE INTO resource_chrome VALUES($p0,$p1)";
+        Exec(sql,null,key,id);
+    }
+
+    public string OpenUrl(long key) => Scalar("SELECT url FROM resource WHERE id=$p0 AND NOT EXISTS(SELECT 1 FROM hidden WHERE kind='r' AND id=$p0)",null,key) as string
+        ?? throw new InvalidDataException("Ressource indisponible.");
+
+    public void Opened(long key,string id) => Exec("INSERT OR REPLACE INTO opened VALUES($p0,$p1,$p2)",null,key,id,DateTimeOffset.UtcNow.ToString("O"));
 
     public long WritePersonal(string command,JsonElement data)
     {

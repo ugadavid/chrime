@@ -19,9 +19,22 @@ class Recette
         Console.WriteLine("OK "+label);
     }
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
         Directory.CreateDirectory(Root);
+        if(args is ["--chrome"]){
+            var file=Path.Combine(Root,"chrome.sqlite");
+            using(var library=new Library(file,true)){
+                library.Import(Preview.Read(Original),"A","Déclaré",null);
+                library.BindChrome(true,1,"Default");
+                library.Import(Preview.Read(Variant),"A","Nouveau libellé",null);
+                Check(JsonSerializer.Serialize(library.PersonalState()).Contains("\"sourceProfiles\":[{\"source\":1,\"id\":\"Default\"}]"),"association conservée après réimport");
+                library.BindChrome(true,1,"Profile 1");
+            }
+            using var reopened=new Library(file,true);
+            Check(JsonSerializer.Serialize(reopened.PersonalState()).Contains("\"sourceProfiles\":[{\"source\":1,\"id\":\"Profile 1\"}]"),"réassociation persistante");
+            return 0;
+        }
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         int exit=1;
         app.Startup+=async (_,_)=>{

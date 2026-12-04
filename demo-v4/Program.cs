@@ -17,11 +17,13 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-009");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-010");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-009",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-010",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
+        var isolated=args.Length!=0;
+        var chrome=new ChromeProfiles(isolated ? Path.Combine(root,"Chrome") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Google","Chrome","User Data"),isolated);
         var view = new WebView2();
         var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
@@ -40,6 +42,27 @@ internal static class Program
                 var data=msg.RootElement;
                 switch(data.GetProperty("cmd").GetString())
                 {
+                    case "profiles": Send("profiles",chrome.Read()); break;
+                    case "bindChrome":
+                        var binding=data.GetProperty("profileId").GetString()!;
+                        if (!chrome.Read().ContainsKey(binding)) throw new InvalidDataException("Profil indisponible.");
+                        library.BindChrome(data.GetProperty("source").GetBoolean(),data.GetProperty("id").GetInt64(),binding);
+                        Send("personal",library.PersonalState());
+                        break;
+                    case "openChrome":
+                        var requests=data.GetProperty("items").EnumerateArray().Select(item=>(key:item.GetProperty("id").GetInt64(), profile:item.GetProperty("profileId").GetString()!)).DistinctBy(item=>item.key).ToList();
+                        var profiles=chrome.Read();
+                        var plan=requests.Select(item=>(item.key,item.profile,url:library.OpenUrl(item.key))).ToList();
+                        if(plan.Any(item=>!profiles.ContainsKey(item.profile))) throw new InvalidDataException("Profil disparu. Choisissez à nouveau.");
+                        var sent=0;
+                        string? failure=null;
+                        foreach(var item in plan){
+                            try { chrome.Launch(item.profile,item.url); library.Opened(item.key,item.profile); sent++; }
+                            catch(Exception ex){ failure=ex.Message; break; }
+                        }
+                        Send("personal",library.PersonalState());
+                        Send("openResult",$"{sent}/{plan.Count} transmis à Chrome."+ (failure==null?"":" "+failure));
+                        break;
                     case "state": Send("personal",library.PersonalState()); Send("state",library.State()); break;
                     case "folder" or "resource" or "associate":
                         var command=data.GetProperty("cmd").GetString()!;
@@ -114,10 +137,11 @@ internal static class Program
                 surface=surface.Replace("'<button class=\"panelbtn\" data-nav=\"root\" data-drop=\"root\">✳ Mon univers</button>'+tree('root')","tree('root')")
                     .Replace("fullTree(loc)+links().map(r=>row('r',r)).join('')","fullTree(loc)")
                     .Replace("Mon univers</h2>'+tree('root')","Mon univers</h2>'+tree('root','ranger')");
+                surface=surface.Replace("Ouvrir (simulation)","Ouvrir").Replace("Ouvrir les liens (simulation)","Ouvrir les liens").Replace("Ouvrir (simulé)","Ouvrir");
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=$"const systemDoubleClickTime={GetDoubleClickTime()};\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
-                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"));
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ouverture.js"));
                 surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
                 core.AddWebResourceRequestedFilter(page,CoreWebView2WebResourceContext.Document);

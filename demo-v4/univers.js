@@ -20,6 +20,7 @@ graph=function(){
     separateNodes(fragment);
     return fragment.innerHTML;
 };
+let chromeSources=new Map(),chromeResources=new Map();
 function applyPersonal(state){
     const model=emptyUniverse();
     model.folders=state.folders.map(f=>({...f,id:String(f.id),parent:f.parent===null?'root':String(f.parent)}));
@@ -31,6 +32,9 @@ function applyPersonal(state){
         places.set(a.folder+':'+a.resource,a.position);
     }
     model.links=state.links.map(r=>({...r,id:String(r.id),folders:folders.get(r.id)||[],tags:JSON.parse(r.tags),profile:'',icon:'↗'}));
+    model.recent=state.recent.map(x=>({...x,id:String(x.id)}));
+    chromeSources=new Map(state.sourceProfiles.map(x=>[x.source,x.id]));
+    chromeResources=new Map(state.resourceProfiles.map(x=>[x.resource,x.id]));
     model.pins=state.pins.map(p=>p.kind+':'+p.id);
     model.trash=state.trash.map(t=>({...t,id:String(t.id)}));
     canUndo=state.canUndo;canRedo=state.canRedo;
@@ -57,7 +61,7 @@ render=function(){
     const detail=$('detail');
     if(kind==='r'){
         const profile=[...detail.querySelectorAll('p')].find(p=>p.textContent.startsWith('Profil :'));
-        if(profile)profile.textContent='Profil d’ouverture : non défini';
+        if(profile)profile.textContent='Profil d’ouverture : '+(chromeResources.get(Number(id))||'non défini');
         const provenance=[...detail.querySelectorAll('p')].find(p=>p.textContent.startsWith('Sources :'));
         if(provenance){
             const refs=origins.filter(v=>String(v.resource)===id);

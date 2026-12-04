@@ -142,7 +142,7 @@ function openTree(line){
     if(scope==='split')return;
     if(key==='root'){source?openFolder('root'):navigate('mine','root');return;}
     if(folder){source?openFolder(key):navigate('mine',key.slice(2));}
-    else if(source)demoOnly();else action('open');
+    else if(source)openInChrome([key]);else openInChrome(null,[key]);
 }
 for(const type of ['click','dblclick','keydown'])window.addEventListener(type,e=>{
     const line=e.target.closest?.('.tree-line');if(!line)return;
