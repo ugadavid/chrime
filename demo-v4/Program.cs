@@ -17,9 +17,9 @@ internal static class Program
     {
         string root;
         if (args.Length == 0)
-            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-008");
+            root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trucabule", "Chrime-Atelier-009");
         else if (args is ["--essai", var id] && Guid.TryParseExact(id,"D",out var session))
-            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-008",session.ToString());
+            root = Path.Combine(Path.GetTempPath(), "Chrime-Atelier-009",session.ToString());
         else { MessageBox.Show("Argument attendu : --essai suivi d’un GUID."); return; }
 
         var view = new WebView2();
@@ -111,10 +111,13 @@ internal static class Program
                     .Replace("if(scope==='mine'&&loc!=='root'&&!fs.some(f=>f.id===loc)&&F(loc))fs.unshift(F(loc));","")
                     .Replace("if(!rs.length&&!fs.length)return","if(!rs.length&&!fs.length&&!(scope==='mine'&&F(loc)))return")
                     .Replace("let lookup=id=>nodes.find(n=>n.id===id)","let lookup=id=>scope==='mine'&&id==='f:'+loc?nodes[0]:nodes.find(n=>n.id===id)");
+                surface=surface.Replace("'<button class=\"panelbtn\" data-nav=\"root\" data-drop=\"root\">✳ Mon univers</button>'+tree('root')","tree('root')")
+                    .Replace("fullTree(loc)+links().map(r=>row('r',r)).join('')","fullTree(loc)")
+                    .Replace("Mon univers</h2>'+tree('root')","Mon univers</h2>'+tree('root','ranger')");
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=$"const systemDoubleClickTime={GetDoubleClickTime()};\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
-                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"));
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"));
                 surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
                 core.AddWebResourceRequestedFilter(page,CoreWebView2WebResourceContext.Document);

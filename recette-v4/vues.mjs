@@ -6,7 +6,7 @@ import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const id=randomUUID(), exe=path.resolve(process.argv[2]);
-const app=await launch('vues',exe,['--essai',id],path.join(tmpdir(),'Chrime-Atelier-008',id,'WebView2'));
+const app=await launch('vues',exe,['--essai',id],path.join(tmpdir(),process.env.CHRIME_ATELIER_ESSAI||'Chrime-Atelier-009',id,'WebView2'));
 const {js,call}=app;
 async function click(selector,count=1){
     const p=await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -33,9 +33,9 @@ try{
     await click('#tree [data-nav="1"]');
     for(const theme of ['clair','sombre']){
         if(theme==='sombre')await click('#theme');
-        await view('tree');assert.equal(await count('#content .branch-children [data-item="r:2"]'),2);
-        await click('[data-branch="2"]');assert.equal(await count('#content [data-item="r:2"]'),1);
-        await click('[data-branch="2"]');await screenshot('arbre-'+theme);
+        await view('tree');assert.equal(await count('#content .chr-tree [data-item="r:2"]'),2);
+        await click('#content [data-key="f:2"] .tree-fold');assert.equal(await count('#content [data-item="r:2"]'),1);
+        await click('#content [data-key="f:2"] .tree-fold');await screenshot('arbre-'+theme);
         await view('list');assert.equal(await count('#content .list-record [data-item="r:2"]'),1);
         assert.equal(await count('#content .list-record [data-item^="f:"]'),2);
         await screenshot('liste-'+theme);

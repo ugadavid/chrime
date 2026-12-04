@@ -1,26 +1,12 @@
-const branchClosed = new Set();
 let showExternal = false;
 const personalView = () => scope === 'mine' && !q && !filter && db === universe;
 const styleViews = document.createElement('style');
 styleViews.textContent = `
-.branch-heading{display:flex;align-items:center;gap:4px}.branch-heading .row{flex:1;min-width:0}
-.branch-children{margin-left:32px;padding-left:12px;border-left:2px solid var(--line)}
 .list-record{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr);gap:12px;align-items:center;border-bottom:1px solid var(--line)}
 .list-record .row{min-width:0}.list-record>span{overflow-wrap:anywhere;padding:8px}
 #graph [data-node].selected rect{stroke:var(--accent);stroke-width:4}
 `;
 document.head.append(styleViews);
-const priorTree = fullTree;
-fullTree = function(id,depth=0){
-    if(!personalView())return priorTree(id,depth);
-    return ordered(kids(id)).map(f=>{
-        const direct = byAssociation(ordered(db.links.filter(r=>r.folders.includes(f.id)&&matches(r))),f.id);
-        const closed = branchClosed.has(f.id);
-        const toggle = '<button class="arrow" data-branch="'+E(f.id)+'" aria-expanded="'+!closed+'" aria-label="'+(closed?'Déplier':'Replier')+' '+E(f.name)+'">'+(closed?'▸':'▾')+'</button>';
-        const heading = '<div class="branch-heading">'+(kids(f.id).length||direct.length?toggle:'<span class="arrow">·</span>')+row('f',f)+'</div>';
-        return heading+(closed?'':'<div class="branch-children">'+fullTree(f.id,depth+1)+direct.map(r=>row('r',r)).join('')+'</div>');
-    }).join('');
-};
 const priorGraph = graph;
 graph = function(){
     if(!personalView())return priorGraph();
@@ -70,10 +56,6 @@ graph = function(){
     return '<div class="graph-tools"><button data-zoom="1.2">＋</button><button data-zoom="0.8333">−</button><button data-zoom="reset">Recentrer</button><span class="small">Glisser le fond pour déplacer · molette pour zoomer</span><label><input id="outsideGraph" type="checkbox" '+(showExternal?'checked':'')+'> Afficher les associations extérieures</label></div><div class="graph" id="graph"><svg viewBox="0 0 900 560"><g id="graphLayer" transform="translate('+pan.x+' '+pan.y+') translate(450 280) scale('+zoom+') translate(-450 -280)"><g transform="translate('+(900-width*scale)/2+' '+(560-height*scale)/2+') scale('+scale+')">'+lines+boxes+'</g></g></svg></div><p class="small">Trait plein · parenté des dossiers　 Trait discontinu · association à une ressource. Branche locale · 14 dossiers et 16 liens au maximum.</p>';
 };
 document.addEventListener('change',e=>{if(e.target.id==='outsideGraph'){showExternal=e.target.checked;render();}});
-document.addEventListener('click',e=>{
-    const b=e.target.closest('[data-branch]');
-    if(b){const id=b.dataset.branch;branchClosed.has(id)?branchClosed.delete(id):branchClosed.add(id);render();}
-});
 const renderViews=render;
 render=function(){
     renderViews();

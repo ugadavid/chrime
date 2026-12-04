@@ -46,10 +46,6 @@ links=function(deep=false){
     const result=baseLinks(deep);
     return db===universe && scope==='mine' && loc!=='root'?byAssociation(result,loc):result;
 };
-fullTree=function(id,depth=0){
-    return ordered(kids(id)).map(f=>'<div style="margin-left:'+depth*10+'px">'+row('f',f)+
-        byAssociation(ordered(db.links.filter(r=>r.folders.includes(f.id)&&matches(r))),f.id).map(r=>row('r',r)).join('')+'</div>'+fullTree(f.id,depth+1)).join('');
-};
 const renderWithSources=render;
 render=function(){
     renderWithSources();

@@ -4,7 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <Version>0.1.0-atelier.15</Version>
+    <Version>0.1.0-atelier.16</Version>
     <AssemblyName>Chrime.Atelier</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -15,6 +15,6 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <Compile Include="../src/Import.cs;../src/Library.cs;../src/Personal.cs;../src/Arrange.cs;../src/Recovery.cs" />
     <Content Include="../maquettes/chrime-v4.html" Link="surface/chrime-v4.html" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="import.js;univers.js;retrouver.js;gestes.js;vues.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="import.js;univers.js;retrouver.js;gestes.js;vues.js;arbre.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

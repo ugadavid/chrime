@@ -49,17 +49,7 @@ function sourceRow(n) {
     r.title=n.name;
     return r.outerHTML;
 }
-const foldedSources=new Set();
-function sourceTreeHtml(id,depth,withRows) {
-    return children(id).map(n=>{
-        if(!n.folder) return withRows&&matchesImport(n)?'<div style="padding-left:'+depth*12+'px">'+sourceRow(n)+'</div>':'';
-        if(scope==='split'){
-            const closed=foldedSources.has(n.id);
-            return '<div class="nav" style="padding-left:'+depth*12+'px"><button class="arrow" data-source-fold="'+n.id+'" aria-expanded="'+!closed+'">'+(children(n.id).length?(closed?'▸':'▾'):'·')+'</button><button class="name '+marked(n.id)+'" draggable="true" data-import-id="'+n.id+'">'+n.icon+' '+E(n.name)+'</button></div>'+(closed?'':sourceTreeHtml(n.id,depth+1,withRows));
-        }
-        return '<div class="nav" style="padding-left:'+depth*12+'px"><button class="name '+(scope==='sources'&&real.at===n.id?'current':'')+'" data-import-nav="'+n.id+'" title="'+E(n.name)+'">▾ '+n.icon+' '+E(n.name)+'</button></div>'+sourceTreeHtml(n.id,depth+1,withRows);
-    }).join('');
-}
+let sourceTreeHtml;
 function sourceTiles(nodes) {
     let html='',grid=false;
     for(const n of nodes) {
@@ -141,7 +131,7 @@ render=function(){
     if(!importedScope())return;
     const current=real.nodes.get(real.at);
     if(scope==='sources'){
-        $('tree').innerHTML='<button class="panelbtn" data-import-nav="root">🌐 Toutes les sources</button>'+sourceTreeHtml('root',0,false);
+        $('tree').innerHTML=sourceTreeHtml('root',0,false);
         $('heading').textContent=q?'Résultats de recherche':current?.name||'Sources Chrome';
         $('crumb').textContent='Sources Chrome'+(current?' / '+trail(current):'');
         $('subtitle').textContent='Imports HTML en lecture seule. Associez les liens à vos dossiers personnels.';
