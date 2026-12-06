@@ -47,7 +47,8 @@ graph = function(){
         return '<path data-relation="'+(association?'association':'parent')+'" d="M'+x+' '+a.y+' C'+mid+' '+a.y+' '+mid+' '+b.y+' '+end+' '+b.y+'" fill="none" stroke="'+(association?'#6398ae':'var(--ink)')+'" stroke-width="2" '+(association?'stroke-dasharray="7 5"':'')+'/>';
     }).join('');
     const boxes=[...nodes.values()].map(n=>{
-        const chars=Array.from(n.name),labels=[chars.slice(0,25).join('')];
+        const folder=n.key.startsWith('f:')?F(n.key.slice(2)):null;
+        const chars=Array.from(folder?(folder.icon||'📁')+' '+n.name:n.name),labels=[chars.slice(0,25).join('')];
         if(chars.length>25)labels.push(chars.slice(25,48).join('')+(chars.length>48?'…':''));
         if(n.hint)labels.push(n.hint);
         return '<g data-node="'+E(n.key)+'" class="'+(sel.has(n.key)?'selected':'')+'"><title>'+E(n.name)+'</title><rect x="'+(n.x-103)+'" y="'+(n.y-36)+'" width="206" height="72" rx="11" fill="var(--paper)" stroke="'+E(n.color)+'" stroke-width="2" '+(n.external?'stroke-dasharray="4 3"':'')+'/>'+labels.map((l,i)=>'<text x="'+n.x+'" y="'+(n.y+5+(i-(labels.length-1)/2)*17)+'" text-anchor="middle" fill="var(--ink)" font-size="14">'+E(l)+'</text>').join('')+'</g>';

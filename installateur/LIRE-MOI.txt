@@ -1,11 +1,11 @@
-Chrime pour Windows x64 — atelier.24 — distribution privée
+Chrime pour Windows x64 — atelier.25 — distribution privée
 Extrayez toute l’archive avec l’Explorateur. Exécutez Chrime-Setup.exe. Le Setup installe pour l’utilisateur courant, par défaut dans %LOCALAPPDATA%\Programs\Trucabule\Chrime. La publication .NET est autonome. Si WebView2 Evergreen manque, une connexion à Microsoft est nécessaire. Après installation, le menu Démarrer contient Chrime et les Sources et licences consultables hors ligne.
 Au premier lancement ordinaire, la bibliothèque est créée dans %LOCALAPPDATA%\Trucabule\Chrime. Une réinstallation compatible réutilise cet emplacement. Les archives des ateliers restent séparées. Utilisez Fichier > Sauvegarder pour créer une copie personnelle. La désinstallation conserve bibliothèque et sauvegardes.
 
 Recette indépendante sur CODEX_VM (PowerShell depuis l’extraction Explorer).
 Fermez Chrime. Vérifiez que le compte ne contient pas une installation Chrime à conserver. Gardez le même identifiant d’essai pendant le parcours.
 $id=[guid]::NewGuid().ToString()
-$app=Join-Path $env:TEMP "Chrime015-Recette-$id"
+$app=Join-Path $env:TEMP "Chrime016-Recette-$id"
 Start-Process .\Chrime-Setup.exe -ArgumentList "/DIR=`"$app`"" -Wait
 & "$app\Chrime.Atelier.exe" --essai $id
 Les données de cet essai se trouvent sous %TEMP%\Chrime-Atelier-012\<id>. Importez fixtures\favicons\origine.html puis temoin.html comme deux sources. Dans Mon univers créez un dossier, associez « bleu », recherchez son titre, vérifiez son icône. Sauvegardez hors du dossier programme. Fermez Chrime. Relancez le Setup au même emplacement et ouvrez le même essai. Vérifiez le dossier, l’association, l’icône et les sources. Désinstallez avec unins000.exe du dossier de test. Vérifiez la présence de la base et de la sauvegarde ; réinstallez pour les rouvrir avec le même GUID. Pour tester la restauration sans altérer cet essai, utilisez un deuxième GUID.

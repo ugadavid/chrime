@@ -2,21 +2,79 @@ const gestureStyle=document.createElement('style');
 gestureStyle.textContent=`
 body.dark dialog,body.dark input,body.dark select,body.dark textarea{color-scheme:dark}
 dialog input,dialog select,dialog textarea{color:var(--ink);background:var(--paper)}
-.icon-palette{display:flex;gap:4px;flex-wrap:wrap}.icon-palette button{font-size:1.25em}
+.icon-palette,.color-swatches{display:flex;gap:4px;flex-wrap:wrap;max-height:6em;overflow:auto;padding:3px}
+.color-swatches button{width:2em;height:1.55em;border:1px solid var(--ink)}
+.favorite-colors{margin-top:4px}.icon-palette button{font-size:1.25em}
 .split .name.selected{color:var(--accent);background:var(--soft);outline:2px solid var(--accent)}
 .before-drop{box-shadow:inset 0 3px var(--accent)}.after-drop{box-shadow:inset 0 -3px var(--accent)}
 `;
 document.head.append(gestureStyle);
+const folderIcons={
+    'Essentiels':'📁 Dossier|🧰 Atelier|📚 Livres|🌿 Nature|🎨 Création|⭐ Étoile|🔬 Sciences|🎵 Musique|❤️ Cœur|🏠 Maison|💼 Travail|📦 Colis',
+    'Organisation':'🗃️ Fiches|📅 Calendrier|📌 Épingle|📋 Liste|🗂️ Classement|📥 Réception|📤 Envoi|🔖 Marque-page|🔑 Clé|🔒 Cadenas|⏳ Sablier|✅ Terminé',
+    'Arts et loisirs':'🖌️ Pinceau|✏️ Crayon|📷 Photo|🎬 Cinéma|🎭 Théâtre|🎹 Piano|🎸 Guitare|🎤 Chant|🧶 Pelote|🎲 Jeux|🧩 Puzzle|🪄 Magie',
+    'Sciences et technique':'🔭 Astronomie|🧪 Chimie|🧬 Biologie|🧠 Cerveau|💡 Idée|🖥️ Ordinateur|⌨️ Clavier|⚙️ Réglages|🔧 Réparation|🧲 Aimant|🤖 Robot|🔋 Énergie',
+    'Plein air':'🌳 Arbre|🌷 Fleur|🍄 Champignon|🌵 Cactus|🍂 Automne|🏔️ Montagne|🌊 Océan|☀️ Soleil|🌙 Lune|🌈 Arc-en-ciel|🐝 Abeille|🐸 Grenouille',
+    'Voyages':'🧭 Boussole|🗺️ Carte|✈️ Avion|🚂 Train|🚲 Vélo|🚗 Voiture|⛵ Voilier|🚀 Fusée|🏕️ Camping|🏖️ Plage|🧳 Bagage|🌍 Monde',
+    'Vie quotidienne':'🍎 Pomme|🥕 Légumes|🍞 Pain|☕ Café|🍵 Thé|🍽️ Repas|🛒 Courses|🪴 Jardin|🛋️ Salon|🩺 Santé|⚽ Sport|🎁 Cadeau',
+    'Échanges et savoirs':'📝 Notes|✉️ Courrier|💬 Discussion|📞 Téléphone|📢 Annonce|🎓 Études|🏫 École|📰 Presse|🗞️ Actualités|📖 Lecture|💭 Réflexion|🔎 Recherche'
+};
+function choiceButton(label,text,action){
+    const button=document.createElement('button');
+    button.type='button';button.title=label;button.setAttribute('aria-label',label);
+    button.textContent=text;button.onclick=action;return button;
+}
+function iconPicker(){
+    const category=document.createElement('select');
+    category.setAttribute('aria-label','Catégorie d’icônes');
+    const palette=document.createElement('div');palette.className='icon-palette';
+    for(const name of Object.keys(folderIcons))category.add(new Option(name,name));
+    function show(){
+        palette.replaceChildren();
+        for(const entry of folderIcons[category.value].split('|')){
+            const [icon,label]=entry.split(' ');
+            palette.append(choiceButton(label,icon,()=>{$('ei').value=icon;}));
+        }
+    }
+    category.onchange=show;show();$('ei').after(category,palette);
+}
+const favoriteColorsKey='chrime-couleurs-favorites-v1';
+function colorPicker(){
+    const color=$('ec'),section=document.createElement('div'),swatches=document.createElement('div');
+    let colors=[];
+    try{
+        const saved=JSON.parse(localStorage.getItem(favoriteColorsKey)||'[]');
+        if(Array.isArray(saved))colors=[...new Set(saved.filter(v=>typeof v==='string'&&/^#[a-f0-9]{6}$/.test(v)))];
+    }catch{}
+    const toggle=choiceButton('','',()=>{
+        const value=color.value.toLowerCase();
+        const next=colors.includes(value)?colors.filter(v=>v!==value):[...colors,value];
+        try{localStorage.setItem(favoriteColorsKey,JSON.stringify(next));}
+        catch{toast('Impossible d’enregistrer les couleurs favorites.');return;}
+        colors=next;renderColors();
+    });
+    function updateToggle(){
+        const label=colors.includes(color.value.toLowerCase())?'Retirer cette couleur des favoris':'Ajouter cette couleur aux favoris';
+        toggle.textContent=label;toggle.title=label;toggle.setAttribute('aria-label',label);
+    }
+    function renderColors(){
+        swatches.replaceChildren();
+        for(const value of colors){
+            const button=choiceButton('Utiliser '+value,'',()=>{color.value=value;updateToggle();});
+            button.style.backgroundColor=value;swatches.append(button);
+        }
+        updateToggle();
+    }
+    color.addEventListener('input',updateToggle);
+    section.className='favorite-colors';swatches.className='color-swatches';
+    section.append(toggle,swatches);color.after(section);renderColors();
+}
+
 const editFields=edit;
 edit=function(kind,id){
     editFields(kind,id);
     if(kind!=='f'||!$('ei')||writing)return;
-    const palette=document.createElement('div');palette.className='icon-palette';
-    for(const [icon,label] of [['📁','Dossier'],['🧰','Atelier'],['📚','Livres'],['🌿','Nature'],['🎨','Création'],['⭐','Étoile'],['🔬','Sciences'],['🎵','Musique']]){
-        const b=document.createElement('button');b.type='button';b.textContent=icon;b.title=label;b.setAttribute('aria-label',label);
-        b.onclick=()=>$('ei').value=icon;palette.append(b);
-    }
-    $('ei').after(palette);
+    iconPicker();colorPicker();
 };
 let splitSide='source', selectionTimer;
 const keyOf=e=>e?.dataset.item||e?.dataset.node;

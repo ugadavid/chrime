@@ -22,14 +22,14 @@ matches=r=>(!filter||origins.some(o=>String(o.resource)===r.id && o.profile===fi
 const originalOrder=ordered;
 ordered=function(items){
     if(!['new','old','modified'].includes(sort))return originalOrder(items);
-    return chronological(items,item=>sort==='modified'?Date.parse(item.modified):item.date?Date.parse(item.date):item.sourceAdded==null?null:item.sourceAdded*1000);
+    return chronological(items,item=>sort==='modified'?Date.parse(item.modified):item.url?(item.sourceAdded==null?null:item.sourceAdded*1000):Date.parse(item.date));
 };
 $('sort').add(new Option('Modification récente','modified'));
 function searchGraph(fs,rs){
     const previous={db,scope,loc,q,filter};
     try{
         const folders=fs.slice(0,14),ids=new Set(folders.map(f=>f.id));
-        db={...universe,folders:folders.map(f=>({...f,parent:ids.has(f.parent)?f.parent:'root'})),
+        db={...universe,folders:folders.map(f=>({...f,name:real.nodes.has(f.id)?f.name:(f.icon||'📁')+' '+f.name,parent:ids.has(f.parent)?f.parent:'root'})),
             links:rs.slice(0,16).map(r=>({...r,folders:r.folders.filter(id=>ids.has(id)).length?r.folders.filter(id=>ids.has(id)):['root']}))};
         scope='mine';loc='root';q='';filter='';
         const fragment=document.createElement('div');fragment.innerHTML=personalGraph();separateNodes(fragment);

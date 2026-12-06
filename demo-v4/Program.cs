@@ -168,9 +168,10 @@ internal static class Program
                     .Replace("Mon univers</h2>'+tree('root')","Mon univers</h2>'+tree('root','ranger')");
                 surface=surface.Replace("*900/gp.w","")
                     .Replace("dates(x.date)","itemDate(x)")
-                    .Replace("<strong>Ajout :</strong>","<strong>Date :</strong>")
+                    .Replace("<strong>Ajout :</strong> ", "")
+                    .Replace("Date d’ajout (facultative)", "Date personnelle (facultative)")
                     .Replace("<strong>Création :</strong> '+itemDate(x)","<strong>Date personnelle :</strong> '+dates(x.date)")
-                    .Replace("function dates(d)", "function itemDate(x){if(x.date)return 'Date personnelle · '+dates(x.date);return x.sourceAdded==null?'Date inconnue':'Ajout source · '+new Date(x.sourceAdded*1000).toLocaleDateString('fr-FR')}\nfunction dates(d)")
+                    .Replace("function dates(d)", "function itemDate(x){if(!x.url)return dates(x.date);return x.sourceAdded==null?'Date du favori inconnue':'Favori depuis le '+new Date(x.sourceAdded*1000).toLocaleDateString('fr-FR')}\nfunction dates(d)")
                     .Replace("new Date(d);return isNaN(t)", "new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(d)?d+'T12:00:00':d);return isNaN(t)");
                 surface=surface.Replace("Ouvrir (simulation)","Ouvrir").Replace("Ouvrir les liens (simulation)","Ouvrir les liens").Replace("Ouvrir (simulé)","Ouvrir");
                 const string startup="$('size').oninput();render();";

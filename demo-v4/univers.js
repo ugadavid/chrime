@@ -17,6 +17,10 @@ graph=function(){
     const html=personalGraph();
     if(db!==universe || scope==='sources')return html;
     const fragment=document.createElement('div');fragment.innerHTML=html;
+    for(const node of fragment.querySelectorAll('[data-node^="f:"]')){
+        const folder=F(node.dataset.node.slice(2)),label=node.querySelector('text');
+        if(folder&&label)label.textContent=(folder.icon||'📁')+' '+label.textContent;
+    }
     separateNodes(fragment);
     return fragment.innerHTML;
 };
@@ -24,7 +28,7 @@ let pendingSources=new Set(),pendingResources=new Set();
 let chromeSources=new Map(),chromeResources=new Map();
 function applyPersonal(state){
     const model=emptyUniverse();
-    model.folders=state.folders.map(f=>({...f,id:String(f.id),parent:f.parent===null?'root':String(f.parent)}));
+    model.folders=state.folders.map(f=>({...f,icon:f.icon||'📁',id:String(f.id),parent:f.parent===null?'root':String(f.parent)}));
     const folders=new Map();
     places=new Map();
     for(const a of state.associations){
@@ -64,6 +68,11 @@ render=function(){
     if(!item)return;
     const detail=$('detail');
     if(kind==='r'){
+        if(item.date){
+            const personalDate=document.createElement('p');
+            personalDate.textContent='Date personnelle : '+dates(item.date);
+            detail.insertBefore(personalDate,detail.querySelector('hr'));
+        }
         const profile=[...detail.querySelectorAll('p')].find(p=>p.textContent.startsWith('Profil :'));
         if(profile)profile.textContent='Profil d’ouverture : '+(chromeResources.get(Number(id))||'non défini');
         const provenance=[...detail.querySelectorAll('p')].find(p=>p.textContent.startsWith('Sources :'));
