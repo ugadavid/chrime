@@ -8,7 +8,7 @@ save=function(){
     catch {storage=false;}
 };
 change=undo=redo=star=moveBatch=recover=unavailable;
-for(const id of ['backup','restore','reset','undo','redo'])$(id).onclick=unavailable;
+for(const id of ['backup','restore','undo','redo'])$(id).onclick=unavailable;
 $('restoreFile').onchange=unavailable;
 $('help').onclick=()=>modal('Bienvenue dans Chrime','<p>Mon univers enregistre vos dossiers, vos fiches et leurs associations. Sources Chrome présente vos imports HTML.</p><p>Utilisez Créer, la fiche et le menu contextuel. Ranger permet de classer les liens par glisser-déposer. Ctrl ajoute une association. Alt-déposer place avant un frère en tri manuel.</p>',()=>true);
 let canUndo=false,canRedo=false;
@@ -48,6 +48,11 @@ function applyPersonal(state){
     canUndo=state.canUndo;canRedo=state.canRedo;
     origins=state.origins;
     universe=db=model;
+    if(sel.size||focus){
+        const valid=new Set([...model.links.map(r=>'r:'+r.id),...model.folders.map(f=>'f:'+f.id)]);
+        for(const key of sel)if(!valid.has(key))sel.delete(key);
+        if(!valid.has(focus))focus=null;
+    }
 }
 const baseLinks=links;
 function byAssociation(rs,folder){

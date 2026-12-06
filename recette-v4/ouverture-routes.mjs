@@ -62,7 +62,7 @@ try{
     await probe('recherche source Entrée',"navigate('sources');"+search+sourceRow+enter,[[1,'Default']]);
     await js("person.sourceProfiles[1].id='Profile 1';msg('personal',person)");
     const selectOccurrence=(key,ctrl=false)=>"document.querySelector('#content [data-import-id=\""+key+"\"]').dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:"+ctrl+"}));";
-    await probe('deux occurrences sélectionnées avec profils divergents',"navigate('sources');"+search+selectOccurrence('s1n1')+selectOccurrence('s2n1',true)+"document.querySelector('#bulk [data-action=open]').click()",['']);
+    await probe('deux occurrences sélectionnées avec profils divergents',"navigate('sources');"+search+selectOccurrence('s1n1')+selectOccurrence('s2n1',true)+"document.querySelector('#editCommands [data-action=open]').click()",['']);
     await js("$('dialog').close();person.resourceProfiles=[{resource:1,id:'Profile 1'}];msg('personal',person)");
     await probe('préférence confirmée prioritaire même dans A',"navigate('sources');"+search+sourceRow+dbl,[[1,'Profile 1']]);
     await js("person.resourceProfiles=[];msg('personal',person)");
@@ -71,7 +71,7 @@ try{
     await probe('recherche personnelle',target+"q='Marqueur';render();"+personalNode+dbl,['']);
     await js("$('dialog').close();person.sourceProfiles[1].id='Default';msg('personal',person)");
     await probe('menu contextuel',target+"sel=new Set(['r:1']);view='list';render();"+personalNode+".dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));document.querySelector('#menu [data-action=open]').click()",[[1,'Default']]);
-    await probe('lot',target+"document.querySelector('#bulk [data-action=open]').click()",['Default','']);
+    await probe('lot',target+"document.querySelector('#editCommands [data-action=open]').click()",['Default','']);
     await probe('fiche dossier',target+"focus='f:1';render();document.querySelector('#detail [data-action=open]').click()",['Default','']);
     await js("person.resourceProfiles=[{resource:1,id:'Default',confirmed:0}];person.sourceProfiles=[{source:1,id:'Default'},{source:2,id:'Default'}];profiles={Default:'Atelier (Default)'};msg('personal',person)");
     await probe('préférence restaurée homonyme : aucun repli vers le profil unique',target+"document.querySelector('#detail [data-action=open]').click()",['']);

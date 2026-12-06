@@ -51,6 +51,7 @@ try{
     assert.match(before.join(' '),/Partagée/);
     await menu('backup');
     native('Sauvegarder la bibliothèque — contient vos URL et votre classement','1',backup);
+    await wait("$('toast').textContent.includes('Bibliothèque sauvegardée')");
     await until(()=>stat(backup).catch(()=>false));
     await close();
     await open(destination,'apres');

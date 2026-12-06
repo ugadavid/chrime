@@ -47,12 +47,7 @@ render=function(){
     const choose=()=>chooseChrome(!!source,ids,caption+(lot&&ids.length<keys.length?' · dossiers exclus':''));
     button.onclick=choose;
     $('detail').append(button);
-    if(!source && sel.size){
-        const bulk=document.createElement('button');
-        bulk.textContent='Profil d’ouverture · '+ids.length+' lien(s)'+(ids.length<keys.length?' · dossiers exclus':'');
-        bulk.onclick=choose;
-        $('bulk').append(bulk);
-    }
+
 };
 function resolvedProfile(preferred,sourceIds,profiles){
     const valid=id=>Object.hasOwn(profiles,id);

@@ -84,7 +84,7 @@ try{
     const source=()=>sql('select * from occurrence order by source,id');
     await nav('all');await chooseValue('#viewSelect','list');
     await mouse('#content [data-item="r:1"] strong');await mouse('#content [data-item="r:2"] strong','left',2);
-    await mouse('#bulk [data-action=attach]');await chooseValue('#dest','1');await accept();
+    await mouse('.menubar details:has(#editCommands) summary');await mouse('#editCommands [data-action=attach]');await chooseValue('#dest','1');await accept();
     await nativeImport('atelier-003.html',true,'Témoin');const imported=source();
     await shortcut('z');assert.deepEqual(sql('select * from association'),[]);assert.deepEqual(source(),imported);
     await shortcut('y');assert.deepEqual(sql('select resource from association order by resource'),[[1],[2]]);

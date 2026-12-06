@@ -80,9 +80,9 @@ let splitSide='source', selectionTimer;
 const keyOf=e=>e?.dataset.item||e?.dataset.node;
 function stop(e){e.preventDefault();e.stopImmediatePropagation();}
 function contextKeys(){
-    const source=scope==='sources'||scope==='split'&&splitSide==='source';
+    const source=scope==='sources'||scope==='split'&&splitSide==='source'||(q||filter)&&real.selection.size>0;
     const selector=source?'[data-import-id]':scope==='split'?'.split section:nth-child(2) [data-item]':'[data-item],[data-node]';
-    return {source,keys:[...new Set([...$('content').querySelectorAll(selector)].map(e=>source?e.dataset.importId:keyOf(e)).filter(k=>k&&k!=='center'))]};
+    return {source,keys:[...new Set([...$('content').querySelectorAll(selector)].filter(e=>source||!e.dataset.importId).map(e=>source?e.dataset.importId:keyOf(e)).filter(k=>k&&k!=='center'))]};
 }
 const gesturesRender=render;
 render=function(){
@@ -109,7 +109,7 @@ window.addEventListener('click',e=>{
     if(b?.id==='selectAll'){
         stop(e);const {source,keys}=contextKeys(),chosen=source?real.selection:sel;
         const next=new Set(keys.every(k=>chosen.has(k))?[]:keys);
-        if(source){real.selection=next;real.focus=null;}else{sel=next;focus=null;}render();return;
+        if(source){sel.clear();focus=null;real.selection=next;real.focus=null;}else{real.selection.clear();real.focus=null;sel=next;focus=null;}render();return;
     }
     if(scope==='split'){
         if(e.target.closest('[data-import-id]'))splitSide='source';
@@ -132,6 +132,7 @@ window.addEventListener('click',e=>{
         const checkbox=node.querySelector('[data-check]');
         if(checkbox)checkbox.checked=selected;
     }
+    updateCommands();
     selectionTimer=setTimeout(render,systemDoubleClickTime);
 },true);
 window.addEventListener('dblclick',e=>{

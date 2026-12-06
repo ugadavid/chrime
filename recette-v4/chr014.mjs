@@ -18,9 +18,9 @@ const db=(sql)=>{
 };
 const bindings=()=>db('select resource,id from resource_chrome order by resource');
 async function snapshot(name){
-    await mkdir('reports/CHR-014',{recursive:true});
+    await mkdir(process.env.CHRIME_CAPTURE_DIR||'reports/CHR-014',{recursive:true});
     const {data}=await app.call('Page.captureScreenshot',{format:'png'});
-    await writeFile('reports/CHR-014/'+name+'.png',Buffer.from(data,'base64'));
+    await writeFile((process.env.CHRIME_CAPTURE_DIR||'reports/CHR-014')+'/'+name+'.png',Buffer.from(data,'base64'));
 }
 async function run(){
     if(phase==='avant'){
@@ -81,7 +81,7 @@ async function run(){
         catch { throw Error(key+' '+JSON.stringify(bindings())+' '+await js("[$('toast').textContent,$('dialog').open,$('undo').disabled,$('redo').disabled]")); }
     }
     await js("sel.add('f:1');render()");
-    await choose('bulk',true);
+    await choose('editCommands',true);
     assert.deepEqual(bindings(),after);
     assert.deepEqual(db('select * from occurrence'),sourceBefore);
     assert.deepEqual(db('select * from association order by folder,position'),assocBefore);
@@ -89,7 +89,7 @@ async function run(){
     assert.equal(await js('sel.size'),6);
     await snapshot('profils-lot');
     await js("sel=new Set(['f:1']);focus='f:1';render()");
-    assert.ok(await js("!$('bulk').innerText.includes('Profil d’ouverture')"));
+    assert.ok(await js("$('editCommands').querySelector('[data-action=profile]').disabled"));
     await js("navigate('split')");
     const right='.split section:nth-child(2)';
     async function create(sel,name,cancel=false) {
@@ -119,7 +119,7 @@ async function run(){
     await snapshot('ranger');
     await js("$('theme').click();$('size').value=15;$('size').oninput();$('leftToggle').click();$('rightToggle').click()");
     await app.call('Emulation.setDeviceMetricsOverride',{width:950,height:700,deviceScaleFactor:1,mobile:false});
-    assert.ok(await js("document.documentElement.scrollWidth<=innerWidth && $('bulk').getBoundingClientRect().bottom<=innerHeight"));
+    assert.ok(await js("document.documentElement.scrollWidth<=innerWidth && document.querySelector('footer').getBoundingClientRect().bottom<=innerHeight"));
     await js("$('leftToggle').click();$('rightToggle').click();navigate('mine','1');view='graph';render()");
     assert.ok(await js("!!$('graph')"));
     console.log('Lot, annulation/rétablissement, classement, réglages et défilements contrôlés.',positions,ro);

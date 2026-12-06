@@ -16,7 +16,7 @@ try{
     assert.ok(labels.includes('Atelier fictif (Default)')&&labels.includes('Atelier fictif (Profile 1)'));
     await js("$('dialog').close()");
     assert.equal(await js('db.recent.length'),1);
-    await js("navigate('all');sel=new Set(db.links.map(r=>'r:'+r.id));render();document.querySelector('#bulk [data-action=open]').click()");
+    await js("navigate('all');sel=new Set(db.links.map(r=>'r:'+r.id));render();document.querySelector('#editCommands [data-action=open]').click()");
     await wait("document.querySelectorAll('#dialog select[id^=choice]').length===2");
     await js("for(const r of db.links)document.getElementById('choice'+r.id).value=r.url.endsWith('alpha.html')?'Default':'Profile 1';$('form').requestSubmit()");
     await wait("db.recent.length===2 && $('toast').textContent.includes('2/2 transmis')");

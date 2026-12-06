@@ -269,7 +269,7 @@ try{
     await mouse(linkRow(2),'right');await wait("!$('menu').classList.contains('hidden') && focus==='r:2' && !!$('menu').querySelector('[data-create]')");await mouse('#menu [data-action=tag]');await field('#tag','couleur');await accept();
     await mouse('#tree [data-nav="1"]');await dragItem(linkRow(2),'#tree [data-nav="3"]',2);
     await mouse('#tree [data-nav="3"]');await mouse(linkRow(1));await mouse(linkRow(2),'left',2);
-    await mouse('#bulk [data-action=tag]');await field('#tag','partagé');await accept();
+    await mouse('.menubar details:has(#editCommands) summary');await mouse('#editCommands [data-action=tag]');await field('#tag','partagé');await accept();
     assert.deepEqual(sql('select resource,tags from personal order by resource').map(([id,t])=>[id,JSON.parse(t)]),[[1,['partagé']],[2,['couleur','partagé']]]);
     const personal=()=>sql('select * from personal order by resource');
     const before=personal(),links=associations();assert.ok(before.length);
@@ -293,8 +293,7 @@ try{
     await dragItem('#tree [data-nav="3"]','#tree [data-nav="1"]',1);assert.deepEqual(sql('select id from folder where parent is null order by position'),[[3],[1]]);
     await mouse('#scopes [data-scope=mine]');await mouse('#tree [data-nav="1"]');await chooseValue('#viewSelect','list');
     await mouse(linkRow(2));await mouse('#content [data-item="f:2"] .grow','left',2);
-    await mouse('#bulk [data-action=tag]');await field('#tag','incompatible');await mouse('#form button[type=submit],#form button:not([type])');
-    await wait("$('toast').textContent.includes('incompatible')");await mouse('#cancel');
+    assert.ok(await js("document.querySelector('#editCommands [data-action=tag]').disabled"));
     assert.deepEqual(personal(),before);assert.deepEqual(associations(),links);
     await closeApp();app=await open('relance');await wait('db.folders.length===3');assert.deepEqual(associations(),links);
     console.log('OK lot, gestes, réimport et relance',dir);

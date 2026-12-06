@@ -174,11 +174,17 @@ internal static class Program
                     .Replace("function dates(d)", "function itemDate(x){if(!x.url)return dates(x.date);return x.sourceAdded==null?'Date du favori inconnue':'Favori depuis le '+new Date(x.sourceAdded*1000).toLocaleDateString('fr-FR')}\nfunction dates(d)")
                     .Replace("new Date(d);return isNaN(t)", "new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(d)?d+'T12:00:00':d);return isNaN(t)");
                 surface=surface.Replace("Ouvrir (simulation)","Ouvrir").Replace("Ouvrir les liens (simulation)","Ouvrir les liens").Replace("Ouvrir (simulé)","Ouvrir");
+                // The historical HTML also drives the standalone mock-up. Strip its demo-only controls here.
+                surface=surface.Replace("<div id=\"bulk\" class=\"bar hidden\"></div>","")
+                    .Replace("<button id=\"reset\">Réinitialiser la démo</button>","<span id=\"selectionCount\" role=\"status\"></span>");
+                surface=System.Text.RegularExpressions.Regex.Replace(surface,@"\$\('bulk'\)\.classList\.toggle\('hidden',!sel\.size\);[^\r\n]*","");
+                surface=System.Text.RegularExpressions.Regex.Replace(surface,@"\$\('reset'\)\.onclick=.*?(?=\$\('help'\)\.onclick)","");
+                surface=System.Text.RegularExpressions.Regex.Replace(surface,@"^document\.addEventListener\('contextmenu',e=>\{let b=e\.target\.closest\('[^\r\n]*","",System.Text.RegularExpressions.RegexOptions.Multiline);
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=$"const systemDoubleClickTime={GetDoubleClickTime()};\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
                     File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ouverture.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"favicons.js"));
-                surface=surface.Replace(startup,"(()=>{"+adapters+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"defilement.js"))+"\n})();"+startup);
+                surface=surface.Replace(startup,"(()=>{"+adapters+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"commandes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"defilement.js"))+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
                 const string iconBase="https://atelier-007.invalid/icons/";
                 core.AddWebResourceRequestedFilter(iconBase+"*",CoreWebView2WebResourceContext.All);

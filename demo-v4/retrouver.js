@@ -88,7 +88,6 @@ render=function(){
         $('heading').textContent='Résultats de recherche';
         $('content').innerHTML=results()||'<div class="empty">Aucun résultat.</div>';
         if(real.focus)occurrenceDetail();
-        if(real.selection.size){$('bulk').classList.remove('hidden');$('bulk').firstChild.textContent=real.selection.size+' sélectionné(s) ';}
     }
     if(scope==='trash')for(const restore of $('content').querySelectorAll('[data-recover]')){
         const purge=document.createElement('button');purge.textContent='Purger';purge.className='danger';

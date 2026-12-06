@@ -105,6 +105,7 @@ function treeSelect(line,e){
     treeFocus={context,key,parent:line.dataset.parent};
     line.focus({preventScroll:true});
     clearTimeout(selectionTimer);
+    updateCommands();
     selectionTimer=setTimeout(()=>{render();restoreTreeFocus();},systemDoubleClickTime);
 }
 function restoreTreeFocus(){
