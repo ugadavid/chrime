@@ -48,11 +48,18 @@ internal sealed partial class Library
             SELECT r.id,r.url,(SELECT hash FROM manual_icon WHERE resource=r.id) AS manualIcon,
                 coalesce((SELECT hash FROM manual_icon WHERE resource=r.id),(SELECT hash FROM source_icon WHERE resource=r.id ORDER BY source LIMIT 1)) AS siteIcon,coalesce(p.name,(SELECT v.title FROM provenance v WHERE v.resource=r.id
                 ORDER BY v.lastSeen DESC,v.source LIMIT 1),r.url) AS name,
-                coalesce(p.note,'') AS note,coalesce(p.tags,'[]') AS tags,p.date,p.created,p.modified
-            FROM resource r LEFT JOIN personal p ON p.resource=r.id WHERE r.id NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY r.id
+                coalesce(p.note,'') AS note,coalesce(p.tags,'[]') AS tags,p.date,p.created,p.modified,d.sourceAdded
+            FROM resource r LEFT JOIN personal p ON p.resource=r.id
+            LEFT JOIN (
+                SELECT resource,min(added) AS sourceAdded FROM (
+                    SELECT resource,added FROM occurrence UNION ALL SELECT resource,added FROM provenance
+                ) WHERE resource IS NOT NULL AND typeof(added)='integer'
+                    AND added BETWEEN -62135596800 AND 253402300799 GROUP BY resource
+            ) d ON d.resource=r.id
+            WHERE r.id NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY r.id
             """),
         associations=Rows("SELECT * FROM association WHERE folder NOT IN (SELECT id FROM hidden WHERE kind='f') AND resource NOT IN (SELECT id FROM hidden WHERE kind='r') ORDER BY folder,position"),
-        origins=Rows("SELECT p.resource,p.source AS sourceId,s.name AS source,p.profile,p.path,p.added,p.modified,p.lastSeen FROM provenance p JOIN source s ON s.id=p.source ORDER BY p.resource,p.source")
+        origins=Rows("SELECT p.resource,p.source AS sourceId,s.name AS source,p.profile,p.path,p.added,p.modified,p.lastSeen,s.imported FROM provenance p JOIN source s ON s.id=p.source ORDER BY p.resource,p.source")
     };
 
     public void BindChrome(bool source,long key,string id)

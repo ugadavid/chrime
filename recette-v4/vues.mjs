@@ -60,7 +60,7 @@ try{
         await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:start.x+22,y:start.y+16,button:'left',clickCount:1});
         assert.ok(await js('pan.x!==0 && pan.y!==0'));
         await click('[data-zoom="reset"]');assert.equal(await js('zoom'),1);
-        await click('#outsideGraph');await click('#detail button.panelbtn:last-child');assert.equal(await js('loc'),'4');
+        await click('#outsideGraph');await js("[...$('detail').querySelectorAll('button')].find(b=>b.textContent.includes('hors du sous-arbre')).dataset.testOutside='1'");await click('[data-test-outside]');assert.equal(await js('loc'),'4');
         await click('#tree [data-nav="1"]');
     }
     console.log('OK vues, associations, navigation, thèmes et zoom',id,app.folder);

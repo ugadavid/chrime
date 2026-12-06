@@ -25,7 +25,7 @@ internal static class Program
         var isolated=args.Length!=0;
         var chrome=new ChromeProfiles(isolated ? Path.Combine(root,"Chrome") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Google","Chrome","User Data"),isolated);
         var view = new WebView2();
-        var window = new Window { Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
+        var window = new Window { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/chrime.ico")), Title = "Chrime — Atelier V4 · Mon univers et Sources Chrome", Width = 1260, Height = 810, Content = view };
         Library? library=null;
         FileStream? ownership=null;
         const string page="https://atelier-007.invalid/chrime-v4.html";
@@ -166,6 +166,12 @@ internal static class Program
                 surface=surface.Replace("'<button class=\"panelbtn\" data-nav=\"root\" data-drop=\"root\">✳ Mon univers</button>'+tree('root')","tree('root')")
                     .Replace("fullTree(loc)+links().map(r=>row('r',r)).join('')","fullTree(loc)")
                     .Replace("Mon univers</h2>'+tree('root')","Mon univers</h2>'+tree('root','ranger')");
+                surface=surface.Replace("*900/gp.w","")
+                    .Replace("dates(x.date)","itemDate(x)")
+                    .Replace("<strong>Ajout :</strong>","<strong>Date :</strong>")
+                    .Replace("<strong>Création :</strong> '+itemDate(x)","<strong>Date personnelle :</strong> '+dates(x.date)")
+                    .Replace("function dates(d)", "function itemDate(x){if(x.date)return 'Date personnelle · '+dates(x.date);return x.sourceAdded==null?'Date inconnue':'Ajout source · '+new Date(x.sourceAdded*1000).toLocaleDateString('fr-FR')}\nfunction dates(d)")
+                    .Replace("new Date(d);return isNaN(t)", "new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(d)?d+'T12:00:00':d);return isNaN(t)");
                 surface=surface.Replace("Ouvrir (simulation)","Ouvrir").Replace("Ouvrir les liens (simulation)","Ouvrir les liens").Replace("Ouvrir (simulé)","Ouvrir");
                 const string startup="$('size').oninput();render();";
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");

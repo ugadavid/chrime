@@ -33,6 +33,19 @@ function trail(n) {
     return names.join(' / ');
 }
 const displayDate = t => t==null?'Date inconnue':new Date(t*1000).toLocaleDateString('fr-FR');
+function chronological(items,time){
+    return [...items].sort((a,b)=>{
+        const x=time(a),y=time(b);
+        if(!Number.isFinite(x))return Number(Number.isFinite(y));
+        if(!Number.isFinite(y))return -1;
+        return (sort==='old'?1:-1)*(x-y);
+    });
+}
+function sourceOrder(items){
+    if(sort==='manual')return items;
+    if(sort==='alpha')return [...items].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+    return chronological(items,n=>sort==='modified'?n.modified:n.added);
+}
 function matchesImport(n) {
     return (!filter || n.source.profile===filter) && (!q || [n.name,n.url,trail(n)].filter(Boolean).join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase()));
 }
@@ -54,7 +67,7 @@ function sourceTiles(nodes) {
     let html='',grid=false;
     for(const n of nodes) {
         if(n.folder!==grid){html+=n.folder?'<div class="grid">':'</div>';grid=n.folder;}
-        html+=n.folder?'<div class="tile '+marked(n.id)+'" style="--c:#d4a36a" data-import-nav="'+n.id+'" title="'+E(n.name)+'"><div class="emoji">'+n.icon+'</div><strong>'+E(n.name)+'</strong><div class="meta">Structure importée</div></div>':sourceRow(n);
+        html+=n.folder?'<div class="tile '+marked(n.id)+'" style="--c:#d4a36a" data-import-nav="'+n.id+'" title="'+E(n.name)+'"><div class="emoji">'+n.icon+'</div><strong>'+E(n.name)+'</strong><div class="meta">Structure importée · '+displayDate(n.added)+'</div></div>':sourceRow(n);
     }
     return html+(grid?'</div>':'');
 }
@@ -140,9 +153,8 @@ render=function(){
         $('profileFilter').value=filter;
         const descendants=[...branch(real.at)].filter(matchesImport);
         const items=(q||filter?descendants:children(real.at));
-        const sortItems=items=>sort==='manual'?items:[...items].sort((a,b)=>sort==='alpha'?a.name.localeCompare(b.name,'fr'):(sort==='new'?-1:1)*((a.added??0)-(b.added??0)));
-        const out=view==='graph'?sourceGraph(descendants):view==='tiles'?sourceTiles(sortItems(items)):
-            view==='tree'&&!q&&!filter?sourceTreeHtml(real.at,0,true):sortItems(descendants).map(sourceRow).join('');
+        const out=view==='graph'?sourceGraph(descendants):view==='tiles'?sourceTiles(sourceOrder(items)):
+            view==='tree'&&!q&&!filter?sourceTreeHtml(real.at,0,true):sourceOrder(descendants).map(sourceRow).join('');
         $('content').innerHTML=out||'<div class="empty">Aucun élément importé dans cette vue.</div>';
     }else{
         $('content').querySelector('.split section').innerHTML='<h2>🌐 Sources Chrome</h2>'+sourceTreeHtml('root',0,true);
@@ -155,7 +167,7 @@ render=function(){
 function occurrenceDetail(){
     const n=real.nodes.get(real.focus);
     if(n){
-        $('detail').innerHTML='<h2>'+(n.folder?n.icon:siteGlyph(n.resource,n.icon))+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout :</strong> '+displayDate(n.added)+'</p><p><strong>Modification :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo data-chrome-detail data-chrome-open>↗ Ouvrir</button>');
+        $('detail').innerHTML='<h2>'+(n.folder?n.icon:siteGlyph(n.resource,n.icon))+' '+E(n.name)+'</h2><p class="small">'+E(n.url||trail(n))+'</p><p><strong>Source :</strong> '+E(n.source.name)+'</p><p><strong>Profil déclaré :</strong> '+E(n.source.profile||'Non renseigné')+'</p><p><strong>Ajout source :</strong> '+displayDate(n.added)+'</p><p><strong>Dernier import :</strong> '+dates(n.source.imported)+'</p><p><strong>Modification source :</strong> '+displayDate(n.modified)+'</p><p class="small">'+E(trail(n))+'</p>'+(n.folder?'<button class="panelbtn" data-import-nav="'+n.id+'">Explorer le dossier</button>':'<button class="panelbtn" data-import-demo data-chrome-detail data-chrome-open>↗ Ouvrir</button>');
     }
 }
 function openFolder(id){

@@ -22,9 +22,7 @@ matches=r=>(!filter||origins.some(o=>String(o.resource)===r.id && o.profile===fi
 const originalOrder=ordered;
 ordered=function(items){
     if(!['new','old','modified'].includes(sort))return originalOrder(items);
-    const field=sort==='modified'?'modified':'created';
-    const time=item=>item[field]||'';
-    return [...items].sort((a,b)=>!time(a)?(time(b)?1:0):!time(b)?-1:(sort==='old'?1:-1)*time(a).localeCompare(time(b)));
+    return chronological(items,item=>sort==='modified'?Date.parse(item.modified):item.date?Date.parse(item.date):item.sourceAdded==null?null:item.sourceAdded*1000);
 };
 $('sort').add(new Option('Modification récente','modified'));
 function searchGraph(fs,rs){
@@ -47,12 +45,7 @@ function results(){
     const sourceOnly=scope==='sources';
     const personalFolders=sourceOnly?[]:ordered(db.folders.filter(f=>textMatch(f.name,f.note,path(f.id)) && (!filter||db.links.some(r=>r.folders.some(id=>descendants(f.id).includes(id))&&origins.some(o=>String(o.resource)===r.id&&o.profile===filter)))));
     const personalLinks=sourceOnly?[]:ordered(db.links.filter(matches));
-    const imported=[...branch('root')].filter(n=>matchesImport(n));
-    if(sort==='alpha')imported.sort((a,b)=>a.name.localeCompare(b.name,'fr'));
-    if(['old','new','modified'].includes(sort)){
-        const field=sort==='modified'?'modified':'added';
-        imported.sort((a,b)=>a[field]==null?Number(b[field]!=null):b[field]==null?-1:(sort==='old'?1:-1)*(a[field]-b[field]));
-    }
+    const imported=sourceOrder([...branch('root')].filter(n=>matchesImport(n)));
     const section=(name,body)=>body?'<div class="label">'+name+'</div>'+body:'';
     const personal=(kind,item)=>view==='tiles'?tile(kind,item):row(kind,item);
     const group=html=>view==='tiles'&&html?'<div class="grid">'+html+'</div>':html;
@@ -68,7 +61,7 @@ function results(){
         }).join('');
         const mine=(sourceOnly?'':personalBranch('root',0))+personalLinks.filter(r=>!seen.has(r.id)).map(r=>row('r',r)).join('');
         const found=new Set(imported.map(n=>n.id));
-        const sourceBranch=(parent,depth)=>children(parent).map(n=>{
+        const sourceBranch=(parent,depth)=>sourceOrder(children(parent)).map(n=>{
             const nested=n.folder?sourceBranch(n.id,depth+1):'';
             return found.has(n.id)||nested?indent(depth,sourceRow(n))+nested:'';
         }).join('');

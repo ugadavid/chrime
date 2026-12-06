@@ -69,7 +69,7 @@ render=function(){
         const provenance=[...detail.querySelectorAll('p')].find(p=>p.textContent.startsWith('Sources :'));
         if(provenance){
             const refs=origins.filter(v=>String(v.resource)===id);
-            provenance.textContent='Sources : '+(refs.map(v=>v.source+' '+v.path+' · ajout source '+(v.added==null?'inconnu':displayDate(v.added))+' · modification source '+(v.modified==null?'inconnue':displayDate(v.modified))+' · dernière provenance '+dates(v.lastSeen)).join(' • ')||'Création manuelle');
+            provenance.textContent='Sources : '+(refs.map(v=>v.source+' '+v.path+' · ajout source '+(v.added==null?'inconnu':displayDate(v.added))+' · modification source '+(v.modified==null?'inconnue':displayDate(v.modified))+' · dernier import de la source '+dates(v.imported)+' · dernière provenance '+dates(v.lastSeen)).join(' • ')||'Création manuelle');
         }
     }
     if(kind==='r' && item.tags.length){

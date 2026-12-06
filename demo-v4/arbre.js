@@ -22,8 +22,8 @@ function personalIndex(){
         if(!groups.has(parent))groups.set(parent,[]);
         groups.get(parent).push(node);
     }
-    for(const f of db.folders)add(f.parent,{id:f.id,name:f.name,folder:true});
-    for(const r of db.links)for(const parent of r.folders)add(parent,{id:r.id,name:r.name,folder:false});
+    for(const f of db.folders)add(f.parent,{...f,folder:true});
+    for(const r of db.links)for(const parent of r.folders)add(parent,{...r,folder:false});
     for(const [id,nodes] of groups){
         const dirs=nodes.filter(n=>n.folder),links=nodes.filter(n=>!n.folder);
         groups.set(id,[...dirs,...byAssociation(links,id)]);
@@ -54,7 +54,7 @@ function commonTree(source,surface,root){
     const html=[];
     function visit(parent,level){
         let nodes=get(parent);
-        if(!source && surface==='main' && sort==='alpha')nodes=ordered(nodes);
+        if(surface==='main' && sort!=='manual')nodes=source?sourceOrder(nodes):ordered(nodes);
         for(const n of nodes){
             const key=source?n.id:(n.folder?'f:':'r:')+n.id;
             const expandable=n.folder&&get(n.id).length>0;

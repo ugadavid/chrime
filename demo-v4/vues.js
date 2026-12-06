@@ -39,7 +39,7 @@ graph = function(){
         }
     }
     if(!resources.length&&folders.length===1&&loc==='root')return '<div class="empty">Rien à explorer.</div>';
-    const width=columns.length*250, height=Math.max(340,...columns.map(c=>c.length*100));
+    const height=Math.max(340,...columns.map(c=>c.length*100));
     columns.forEach((column,i)=>column.forEach((n,j)=>{n.x=i*250+125;n.y=height*(j+.5)/column.length;}));
     const lines=edges.map(([ak,bk,association])=>{
         const a=nodes.get(ak),b=nodes.get(bk),dir=Math.sign(b.x-a.x);
@@ -52,8 +52,7 @@ graph = function(){
         if(n.hint)labels.push(n.hint);
         return '<g data-node="'+E(n.key)+'" class="'+(sel.has(n.key)?'selected':'')+'"><title>'+E(n.name)+'</title><rect x="'+(n.x-103)+'" y="'+(n.y-36)+'" width="206" height="72" rx="11" fill="var(--paper)" stroke="'+E(n.color)+'" stroke-width="2" '+(n.external?'stroke-dasharray="4 3"':'')+'/>'+labels.map((l,i)=>'<text x="'+n.x+'" y="'+(n.y+5+(i-(labels.length-1)/2)*17)+'" text-anchor="middle" fill="var(--ink)" font-size="14">'+E(l)+'</text>').join('')+'</g>';
     }).join('');
-    const scale=Math.min(900/width,560/height,1.3);
-    return '<div class="graph-tools"><button data-zoom="1.2">＋</button><button data-zoom="0.8333">−</button><button data-zoom="reset">Recentrer</button><span class="small">Glisser le fond pour déplacer · molette pour zoomer</span><label><input id="outsideGraph" type="checkbox" '+(showExternal?'checked':'')+'> Afficher les associations extérieures</label></div><div class="graph" id="graph"><svg viewBox="0 0 900 560"><g id="graphLayer" transform="translate('+pan.x+' '+pan.y+') translate(450 280) scale('+zoom+') translate(-450 -280)"><g transform="translate('+(900-width*scale)/2+' '+(560-height*scale)/2+') scale('+scale+')">'+lines+boxes+'</g></g></svg></div><p class="small">Trait plein · parenté des dossiers　 Trait discontinu · association à une ressource. Branche locale · 14 dossiers et 16 liens au maximum.</p>';
+    return '<div class="graph-tools"><button data-zoom="1.2">＋</button><button data-zoom="0.8333">−</button><button data-zoom="reset">Recentrer</button><span class="small">Glisser le fond pour déplacer · molette pour zoomer</span><label><input id="outsideGraph" type="checkbox" '+(showExternal?'checked':'')+'> Afficher les associations extérieures</label></div><div class="graph" id="graph"><svg viewBox="0 0 900 560"><g id="graphLayer" transform="translate('+pan.x+' '+pan.y+') translate(450 280) scale('+zoom+') translate(-450 -280)">'+lines+boxes+'</g></svg></div><p class="small">Trait plein · parenté des dossiers　 Trait discontinu · association à une ressource. Branche locale · 14 dossiers et 16 liens au maximum.</p>';
 };
 document.addEventListener('change',e=>{if(e.target.id==='outsideGraph'){showExternal=e.target.checked;render();}});
 const renderViews=render;
