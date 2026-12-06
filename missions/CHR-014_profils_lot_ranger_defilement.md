@@ -1,0 +1,43 @@
+# CHR-014 — Profils par lot, création dans Ranger et défilement indépendant
+
+Date : 6 décembre 2026. Mandat du propriétaire : trois améliorations ciblées issues de l'usage privé de Chrime installé sur Zenith Ice. Base distante vérifiée : atelier.22, commit 3e36f15d8366282803577c1cc86253c5422fbc56. Lire AGENTS.md, PERIMETRE_V1.md, DECISIONS_TECHNIQUES.md, rapports CHR-009, CHR-010 et CHR-013, ainsi que les règles en vigueur de la Boîte contre l'oubli si accessible. Les décisions ultérieures sur l'Arbre commun et le graphisme prévalent sur les anciennes formulations contradictoires. Mission directe GPTouille–Codex, sans contre-recette Dot obligatoire.
+
+## 1. Profil d'ouverture par lot
+
+Constat utilisateur : cinq liens sélectionnés dans Mon univers, commande « Choisir le profil d'ouverture » depuis la fiche de droite, dialogue de choix unique ; après validation une seule ressource est modifiée au lieu de toute la sélection.
+
+- Appliquer le profil choisi à toutes les ressources distinctes de la sélection, non seulement à la fiche active ; préserver le fonctionnement en sélection simple. Rendre la commande accessible aussi dans la barre des actions groupées, avec libellé et nombre de ressources concernées compréhensibles. En sélection mixte, exclure explicitement les dossiers sans agir récursivement sur leurs descendants ; une sélection sans ressource ne propose pas cette action.
+- Réutiliser les profils locaux disponibles et leur identité technique ; ne pas changer les provenances, sources, associations, titres, autres propriétés ni ressources non sélectionnées. Pas d'ouverture de Chrome déclenchée par le simple changement de profil. Respecter les règles de profil manquant et d'ambiguïté.
+- Une transaction et une opération d'annulation/rétablissement pour le lot, avec restitution des profils antérieurs individuels, y compris non définis ; annulation du dialogue ou profil invalide : aucune mutation. Dédupliquer les identifiants en cas d'associations multiples. Rafraîchir toutes les représentations concernées sans perdre la sélection ni la position de travail.
+- Recette : cinq ressources ayant des profils initiaux différents dont une non définie, un témoin non sélectionné, une ressource associée à plusieurs dossiers ; exécuter depuis la fiche puis depuis la barre groupée, vérifier les valeurs SQLite et l'affichage, Ctrl+Z/Ctrl+Y, annulation du dialogue, fermeture/relance. Contrôler qu'une sélection mixte ne modifie aucun descendant implicite.
+
+## 2. Nouveau dossier depuis Ranger
+
+Constat utilisateur : clic droit sur le fond vide du panneau droit Mon univers dans Ranger affiche le menu générique WebView2 (Actualiser, Enregistrer sous, Imprimer, Inspecter…).
+
+- Le clic droit sur le fond vide de ce panneau ouvre le menu Chrime contenant « Nouveau dossier », avec pour parent la racine Mon univers. Le clic droit sur un dossier personnel propose la même action pour créer un enfant de ce dossier. Réutiliser le formulaire et le moteur de création existants ; le parent doit correspondre à la cible du clic, pas à une ancienne sélection.
+- Rester dans Ranger après validation, rendre le nouveau dossier visible dans son arbre et synchroniser le volet latéral. Annuler sans mutation. Ne pas dégrader les actions contextuelles déjà présentes, le dépliage, la sélection ou le glisser-déposer. Les sources Chrome restent en lecture seule.
+- Empêcher le menu générique WebView2 sur les zones applicatives concernées ; ne pas supprimer sans raison les fonctions utiles d'édition de texte.
+- Recette : clic droit sur fond vide et dossier existant, créer respectivement racine et enfant, vérifier les parents réels et la persistance, annuler, vérifier un dépôt de lien dans le nouveau dossier et l'absence de mutation source.
+
+## 3. Défilement autonome
+
+Constat utilisateur : toute la fenêtre défile ; sélectionner une ressource loin dans une longue liste oblige à remonter pour modifier sa fiche de droite, puis à retrouver la position de la ressource.
+
+- Garder visibles les menus, recherche, navigation Mon univers/Sources Chrome/Ranger, favoris, commandes de vue/tri/filtres et barre d'actions groupées quand pertinente.
+- Les trois zones de contenu (arbre latéral gauche, représentation centrale, fiche à droite) possèdent chacune leur propre défilement vertical si nécessaire ; pas de défilement global de la fenêtre en usage normal. Dans Ranger, les deux arbres du centre défilent indépendamment l'un de l'autre. Contraindre correctement la hauteur disponible à la fenêtre et éviter les débordements horizontaux involontaires.
+- La molette sur un volet ne déplace pas les autres. Préserver la position de chaque volet pendant les sélections et modifications qui ne changent pas le contexte courant, y compris modification de profil en série. Un véritable changement de dossier ou de vue peut repositionner le contenu pertinent de manière cohérente. Garder la ligne sélectionnée accessible et les commandes de détail immédiatement atteignables.
+- Préserver les gestes de zoom/panoramique du graphe, les volets repliables, la taille du texte, les thèmes, les dialogues, le focus clavier et les menus contextuels. Pas de nouvelle identité graphique ni de simplification des vues.
+- Recette avec plusieurs centaines de ressources et dossiers : sélectionner loin dans une longue liste, modifier le profil de plusieurs liens successifs sans retour en haut ; vérifier les positions des autres volets et du volet actif avant/après, défilement indépendant de Ranger, fenêtre redimensionnée, thèmes clair/sombre, tailles de texte différentes, volets repliés puis rouverts. Vérifier que les commandes ne sont pas masquées et que le graphe reste utilisable. Fournir quelques captures probantes sur données fictives.
+
+## 4. Périmètre, données et livraison
+
+Uniquement ces trois corrections. Windows x64, WPF/WebView2, .NET et SQLite existants ; préserver l'Arbre commun CHR-009. Aucun autre chantier, extension ou nouvelle dépendance non nécessaire.
+
+**Pour cette mission, conserver intégralement la bibliothèque d'usage et les réglages existants.** Le propriétaire utilise maintenant l'application réellement. Aucune modification du schéma SQLite attendue ni réinitialisation de la bibliothèque d'usage. Si une modification incompatible s'avère indispensable, arrêter et soumettre l'arbitrage avant de l'entreprendre. Cette protection est propre à la présente mise à jour ; ne pas consigner de basculement général de politique sans accord explicite. Aucun accès aux données de Zenith Ice, aucun export réel, URL privée, profil réel ou capture utilisateur publié dans le dépôt public. Essais exclusivement sur CODEX_VM, données et profils fictifs.
+
+- Construire le nouvel installateur Inno Setup (version proposée 0.1.0-atelier.23, vérifier absence de collision), même AppId et emplacement d'usage. Tester une mise à jour depuis la véritable charge atelier.22 avec une bibliothèque fictive préexistante et réglages distinctifs, puis lancement et vérification des données et réglages. Ne pas simuler l'ancienne version avec la nouvelle charge. Si le binaire antérieur est indisponible, signaler la limite précisément.
+- Tests ciblés, proportionnés ; contrôler les gestes sur le binaire installé issu du paquet final, distinguer événements WebView2 et gestes natifs réellement observés. Rejouer les régressions pertinentes (ouverture ciblée, sauvegarde/restauration, Ranger, navigation Arbre). Aucun contournement d'un blocage de l'outil de contrôle.
+- ZIP compatible Explorateur Windows, extraction complète par « Extraire tout », inventaire et SHA-256, comparaison des fichiers extraits. Livraison locale sous C:\Users\codex\Documents\Livraisons\Chrime-<version>-ZI\ ; conserver une fenêtre de trois versions locales selon le mandat de rangement, sans toucher aux travaux actifs ni à l'historique Git. Nettoyer les seuls temporaires de cette mission identifiés comme jetables après contrôles. Aucun binaire sur GitHub, aucune publication publique de version.
+- Rapport obligatoire : reports/CHR-014_profils_lot_ranger_defilement.md. Pour chaque point : cause établie, correction, critères vérifiés, résultats et limites, captures fictives utiles, version exacte, chemin Setup/ZIP et SHA-256, preuve de mise à jour et de conservation des données. Distinguer vérifié et non vérifié. Rapport même en cas de résultat partiel, négatif ou bloqué.
+- Commit des livrables autorisés et du rapport, push sur main, vérifier le SHA distant et l'accessibilité du rapport. En cas d'échec du push, donner le SHA local et le blocage. Transmettre le lien du rapport, le SHA, le statut et le chemin de livraison au propriétaire, puis s'arrêter. Ne pas lancer CHR-015. Rien sur Zenith Ice.
