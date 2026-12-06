@@ -94,16 +94,20 @@ window.addEventListener('keydown',e=>{
     }
 },true);
 window.addEventListener('contextmenu',e=>{
-    if(scope!=='mine'||!e.target.closest('#content,#tree')||e.target.closest('[data-import-id],[data-import-nav]'))return;
+    const ranger=scope==='split' && e.target.closest('.split section:nth-child(2)');
+    if(e.target.closest('input,textarea,[contenteditable=true]'))return;
+    if(!ranger && (scope!=='mine'||!e.target.closest('#content,#tree')||e.target.closest('[data-import-id],[data-import-nav]')))return;
     const item=e.target.closest('[data-item],[data-node]'),key=keyOf(item);
-    const dest=key?.startsWith('f:')?key.slice(2):loc;
+    if(ranger && item && !key?.startsWith('f:'))return;
+    const dest=key?.startsWith('f:')?key.slice(2):ranger?'root':loc;
     e.preventDefault();
     setTimeout(()=>{
     const menu=$('menu');
     if(!item||key==='center'){e.preventDefault();menu.replaceChildren();menu.classList.remove('hidden');}
     for(const [kind,caption] of [['f','Nouveau dossier'],['r','Nouveau lien']]){
+        if(ranger && kind!=='f')continue;
         const b=document.createElement('button');b.textContent=caption;b.dataset.create=kind;
-        b.onclick=()=>{menu.classList.add('hidden');navigate('mine',dest);edit(kind);if(kind==='f')$('ep').value=dest;};
+        b.onclick=()=>{menu.classList.add('hidden');if(!ranger)navigate('mine',dest);edit(kind);if(kind==='f')$('ep').value=dest;};
         menu.append(b);
     }
     menu.style.left=Math.max(0,Math.min(e.clientX,innerWidth-menu.offsetWidth))+'px';

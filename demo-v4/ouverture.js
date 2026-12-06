@@ -11,17 +11,19 @@ chrome.webview.addEventListener('message',({data:{kind,value}})=>{
     if(kind==='restored'){whenProfiles=null;navigate('mine','root');toast('Bibliothèque restaurée. Secours : '+value);}
     if(kind==='openResult')toast(value);
 });
-function chooseChrome(source,id){
+function chooseChrome(source,ids,caption){
     profilesFor(profiles=>{
         if(!Object.keys(profiles).length)return toast('Aucun profil Chrome local disponible.');
-        modal(source?'Associer cette source à Chrome':'Profil d’ouverture',
+        modal(caption,
             '<select id="chromeChoice"><option value="">Choisir…</option></select>',()=>{
                 const profileId=$('chromeChoice').value;
                 if(!profileId)return false;
-                send('bindChrome',{source,id,profileId});
+                send('bindChrome',source?{source,id:ids[0],profileId}:{source,ids,profileId});
             });
         for(const [key,label] of Object.entries(profiles))$('chromeChoice').add(new Option(label,key));
-        $('chromeChoice').value=(source?pendingSources:pendingResources).has(id)?'':(source?chromeSources:chromeResources).get(id)||'';
+        const bindings=source?chromeSources:chromeResources, pending=source?pendingSources:pendingResources;
+        const first=bindings.get(ids[0]);
+        $('chromeChoice').value=ids.every(id=>!pending.has(id)&&bindings.get(id)===first)&&Object.hasOwn(profiles,first)?first:'';
     });
 }
 const beforeChromeRender=render;
@@ -33,16 +35,24 @@ render=function(){
         const target=focus;
         detailOpen.onclick=e=>{e.stopPropagation();openInChrome(null,[target]);};
     }
-    const resource=focus?.startsWith('r:')&&R(focus.slice(2));
-    if(!source&&!resource)return;
-    const id=source?source.source?.id:Number(resource.id);
-    if(!id)return;
+    const keys=sel.size?[...sel]:focus?[focus]:[];
+    const ids=source?[source.source?.id]:keys.filter(k=>k.startsWith('r:')).map(k=>Number(k.slice(2)));
+    if(!ids.length||!ids[0])return;
+    const lot=!source && keys.length>1;
+    const caption=source?'Associer le profil Chrome de la source':'Choisir le profil d’ouverture'+(lot?' · '+ids.length+' lien(s)':'');
     const button=document.createElement('button');
     button.className='panelbtn';
-    const current=(source?chromeSources:chromeResources).get(id);
-    button.textContent=(source?'Associer le profil Chrome de la source':'Choisir le profil d’ouverture')+(current?' · '+current+((source?pendingSources:pendingResources).has(id)?' (à confirmer)':''):'');
-    button.onclick=()=>chooseChrome(!!source,id);
+    const current=!lot&&(source?chromeSources:chromeResources).get(ids[0]);
+    button.textContent=caption+(current?' · '+current+((source?pendingSources:pendingResources).has(ids[0])?' (à confirmer)':''):'');
+    const choose=()=>chooseChrome(!!source,ids,caption+(lot&&ids.length<keys.length?' · dossiers exclus':''));
+    button.onclick=choose;
     $('detail').append(button);
+    if(!source && sel.size){
+        const bulk=document.createElement('button');
+        bulk.textContent='Profil d’ouverture · '+ids.length+' lien(s)'+(ids.length<keys.length?' · dossiers exclus':'');
+        bulk.onclick=choose;
+        $('bulk').append(bulk);
+    }
 };
 function resolvedProfile(preferred,sourceIds,profiles){
     const valid=id=>Object.hasOwn(profiles,id);

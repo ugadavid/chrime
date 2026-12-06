@@ -30,6 +30,8 @@ async function visible(){
     return js("[$('heading').textContent,$('crumb').textContent,$('content').innerText]");
 }
 async function capture(name){
+    // The full-height content pane can overlap the transient restore notification.
+    await wait("$('toast').classList.contains('hidden')");
     const clip=await js("(()=>{const r=$('content').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}})()");
     const shot=await app.call('Page.captureScreenshot',{format:'png',clip});
     const bytes=Buffer.from(shot.data,'base64');

@@ -1,5 +1,5 @@
 #ifndef Version
-#define Version "0.1.0-atelier.22"
+#define Version "0.1.0-atelier.23"
 #endif
 [Setup]
 AppId=Trucabule.Chrime
@@ -10,7 +10,7 @@ DefaultGroupName=Chrime
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\dist\chr013-package
+OutputDir=..\dist\chr014-package
 OutputBaseFilename=Chrime-Setup
 Compression=lzma2/fast
 SolidCompression=yes
@@ -19,7 +19,7 @@ UninstallDisplayIcon={app}\Chrime.Atelier.exe
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Files]
-Source: "..\dist\chr013-app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\chr014-app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "webview.ps1"; Flags: dontcopy
 [Icons]
 Name: "{group}\Chrime"; Filename: "{app}\Chrime.Atelier.exe"

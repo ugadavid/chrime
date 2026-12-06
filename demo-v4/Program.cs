@@ -72,7 +72,8 @@ internal static class Program
                     case "bindChrome":
                         var binding=data.GetProperty("profileId").GetString()!;
                         if (!chrome.Read().ContainsKey(binding)) throw new InvalidDataException("Profil indisponible.");
-                        library.BindChrome(data.GetProperty("source").GetBoolean(),data.GetProperty("id").GetInt64(),binding);
+                        if(data.GetProperty("source").GetBoolean()) library.BindChrome(true,data.GetProperty("id").GetInt64(),binding);
+                        else library.Record(()=>library.BindResourceProfiles(data.GetProperty("ids").EnumerateArray().Select(e=>e.GetInt64()),binding));
                         Send("personal",library.PersonalState());
                         break;
                     case "openChrome":
@@ -170,7 +171,7 @@ internal static class Program
                 if(!surface.Contains(startup))throw new InvalidDataException("Initialisation V4 introuvable.");
                 var adapters=$"const systemDoubleClickTime={GetDoubleClickTime()};\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"import.js"))+"\n"+
                     File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"univers.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"retrouver.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"gestes.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"vues.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"arbre.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ouverture.js"))+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"favicons.js"));
-                surface=surface.Replace(startup,"(()=>{"+adapters+"\n})();"+startup);
+                surface=surface.Replace(startup,"(()=>{"+adapters+"\n"+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"defilement.js"))+"\n})();"+startup);
                 var bytes=System.Text.Encoding.UTF8.GetBytes(surface);
                 const string iconBase="https://atelier-007.invalid/icons/";
                 core.AddWebResourceRequestedFilter(iconBase+"*",CoreWebView2WebResourceContext.All);

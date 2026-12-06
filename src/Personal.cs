@@ -64,6 +64,19 @@ internal sealed partial class Library
     public string OpenUrl(long key) => Scalar("SELECT url FROM resource WHERE id=$p0 AND NOT EXISTS(SELECT 1 FROM hidden WHERE kind='r' AND id=$p0)",null,key) as string
         ?? throw new InvalidDataException("Ressource indisponible.");
 
+    public void BindResourceProfiles(IEnumerable<long> keys,string profile)
+    {
+        var resources=keys.Distinct().ToArray();
+        if(resources.Length==0) throw new InvalidDataException("Sélectionnez au moins un lien.");
+        using var tx=db.BeginTransaction();
+        foreach(var key in resources){
+            if(Scalar("SELECT 1 FROM resource WHERE id=$p0 AND NOT EXISTS(SELECT 1 FROM hidden WHERE kind='r' AND id=$p0)",tx,key)==null)
+                throw new InvalidDataException("Ressource indisponible.");
+            Exec("INSERT INTO resource_chrome(resource,id,confirmed) VALUES($p0,$p1,1) ON CONFLICT(resource) DO UPDATE SET id=excluded.id,confirmed=1",tx,key,profile);
+        }
+        tx.Commit();
+    }
+
     public void Opened(long key,string id) => Exec("INSERT OR REPLACE INTO opened VALUES($p0,$p1,$p2)",null,key,id,DateTimeOffset.UtcNow.ToString("O"));
 
     public long WritePersonal(string command,JsonElement data)

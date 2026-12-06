@@ -171,8 +171,21 @@ chrome.webview.addEventListener('message',({data:{kind,value}})=>{
     if(kind==='error'){writing=false;return;}
     if(kind!=='saved')return;
     writing=false;if($('dialog').open)$('dialog').close();
-    if(importedScope())navigate('mine');
+    const rangerFolder=scope==='split' && value.kind==='f';
+    if(importedScope()&&!rangerFolder)navigate('mine');
     focus=value.kind+':'+value.id;sel=new Set([focus]);anchor=focus;
     if(value.kind==='f'){const folder=F(String(value.id));if(folder)expanded.add(folder.parent);}
+    if(rangerFolder){
+        real.selection.clear();real.focus=null;splitSide='mine';
+        for(const context of ['mine-ranger','mine-side-ranger']){
+            const opened=treeStates.get(context);
+            opened?.add('root');
+            let folder=F(String(value.id));
+            while(folder && folder.parent!=='root'){
+                opened?.add('f:'+folder.parent);folder=F(folder.parent);
+            }
+        }
+    }
     render();
+    if(rangerFolder)$('content').querySelector('[data-item="'+focus+'"]')?.scrollIntoView({block:'nearest'});
 });
